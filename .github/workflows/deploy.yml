@@ -1,0 +1,68 @@
+name: Deploy
+
+# Manual on purpose: a real clinic depends on this. Add required reviewers to the
+# "production" environment in GitHub settings.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency: deploy-production
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      NAME: ${{ vars.PROJECT_ENV }} # e.g. clinic-prod
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          docker build -f apps/api/Dockerfile -t "$REGISTRY/$NAME-api:$TAG" .
+          docker build -f apps/web/Dockerfile -t "$REGISTRY/$NAME-web:$TAG" .
+          docker push "$REGISTRY/$NAME-api:$TAG"
+          docker push "$REGISTRY/$NAME-web:$TAG"
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform init
+        working-directory: infra/terraform
+        env:
+          TF_BACKEND_HCL: ${{ secrets.TF_BACKEND_HCL }}
+          TF_VARS: ${{ secrets.TF_VARS }}
+        run: |
+          printf '%s\n' "$TF_BACKEND_HCL" > backend.hcl
+          printf '%s\n' "$TF_VARS" > prod.tfvars
+          terraform init -backend-config=backend.hcl
+
+      # Migrations run with the new image before any new API code takes traffic.
+      - name: Stage migrate task
+        working-directory: infra/terraform
+        run: terraform apply -auto-approve -input=false -var-file=prod.tfvars -var "api_image_tag=$TAG" -var "web_image_tag=$TAG" -target=aws_ecs_task_definition.migrate
+
+      - name: Run migrations
+        working-directory: infra/terraform
+        run: bash ../scripts/run-migrations.sh
+
+      - name: Deploy services
+        working-directory: infra/terraform
+        run: terraform apply -auto-approve -input=false -var-file=prod.tfvars -var "api_image_tag=$TAG" -var "web_image_tag=$TAG"
+
+      - name: Wait for services
+        run: aws ecs wait services-stable --cluster "$NAME" --services api worker web

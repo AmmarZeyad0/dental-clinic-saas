@@ -8,3 +8,4 @@ coverage
 *.tfstate*
 *.tfvars
 !example.tfvars
+backend.hcl

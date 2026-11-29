@@ -1,0 +1,6 @@
+# Copy to backend.hcl. Create the bucket once by hand (versioning + encryption on).
+bucket       = "your-terraform-state-bucket"
+key          = "clinic/prod.tfstate"
+region       = "me-central-1"
+encrypt      = true
+use_lockfile = true

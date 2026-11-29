@@ -1,5 +1,14 @@
+import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { config } from './config.js';
+
+export function sslOptions(): pg.ClientConfig['ssl'] {
+  if (!config.databaseSsl) return undefined;
+  return {
+    rejectUnauthorized: true,
+    ca: config.databaseSslCaFile ? readFileSync(config.databaseSslCaFile, 'utf8') : undefined,
+  };
+}
 
 // Return NUMERIC as string (exact money values) and DATE as plain 'YYYY-MM-DD'.
 pg.types.setTypeParser(1082, (v) => v);
@@ -12,7 +21,7 @@ export function getPool(): pg.Pool {
   if (!pool) {
     pool = new pg.Pool({
       connectionString: config.databaseUrl,
-      ssl: config.databaseSsl ? { rejectUnauthorized: true } : undefined,
+      ssl: sslOptions(),
       max: 10,
     });
   }

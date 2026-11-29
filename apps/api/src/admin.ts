@@ -6,11 +6,12 @@
 //   npm run admin -- extend-trial <clinicId> <days>
 import pg from 'pg';
 import { config } from './config.js';
+import { sslOptions } from './db.js';
 
 const [cmd, ...args] = process.argv.slice(2);
 const client = new pg.Client({
   connectionString: config.migrationDatabaseUrl,
-  ssl: config.databaseSsl ? { rejectUnauthorized: true } : undefined,
+  ssl: sslOptions(),
 });
 
 async function main() {

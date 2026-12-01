@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
-import { Button, ErrorBox, Loading } from '../components/ui';
+import { Button, EinvoiceBadge, ErrorBox, Loading } from '../components/ui';
 import { api } from '../lib/api';
 import { dateOnly, money } from '../lib/format';
 import { useSession } from '../lib/session';
@@ -11,12 +11,20 @@ export function InvoicePrintPage() {
   const { t } = useTranslation();
   const me = useSession();
   const tz = me.clinic.timezone;
-  const inv = useQuery({ queryKey: ['invoice', id], queryFn: () => api.get(`/invoices/${id}`) });
+  const inv = useQuery({
+    queryKey: ['invoice', id],
+    queryFn: () => api.get(`/invoices/${id}`),
+    // Freshly issued: JoFotara usually answers within a second or two; show its QR as soon as it does.
+    refetchInterval: (q) => ((q.state.data?.einvoices ?? []) as { status: string }[])
+      .some((e) => ['pending', 'sending'].includes(e.status)) ? 1500 : false,
+  });
   if (inv.isLoading) return <Loading />;
   if (inv.error) return <ErrorBox error={inv.error} />;
   const d = inv.data;
   const cur = d.clinic.currency;
   const live = d.payments.filter((p: any) => !p.voided_at);
+  const einv = d.einvoices?.find((e: any) => e.kind === 'invoice');
+  const einvReturn = d.einvoices?.find((e: any) => e.kind === 'return');
 
   return (
     <div className="print-page">
@@ -54,6 +62,17 @@ export function InvoicePrintPage() {
           <tr className="strong"><td colSpan={3}>{t('billing.balance')}</td><td>{money(d.balance, cur)}</td></tr>
         </tfoot>
       </table>
+      {einv && (
+        <section className="einv-block">
+          {einv.qr_image && <img src={einv.qr_image} alt={t('einv.qrTitle')} width={132} height={132} />}
+          <div className="stack-sm">
+            <strong>{t('einv.qrTitle')}</strong>
+            <span className="small" dir="ltr">{einv.doc_id}</span>
+            <span className="no-print"><EinvoiceBadge status={einv.status} /></span>
+            {einvReturn && <span className="small">{t('einv.returnSent')} (<span dir="ltr">{einvReturn.doc_id}</span>) <span className="no-print"><EinvoiceBadge status={einvReturn.status} /></span></span>}
+          </div>
+        </section>
+      )}
       {live.length > 0 && (
         <section>
           <h3>{t('billing.payments')}</h3>

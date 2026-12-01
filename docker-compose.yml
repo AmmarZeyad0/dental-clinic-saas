@@ -29,6 +29,10 @@ services:
       STORAGE_LOCAL_DIR: /data/uploads
       SMS_DRIVER: console
       SESSION_HOURS: "12"
+      # Local only. Production reads it from Secrets Manager.
+      DATA_ENCRYPTION_KEY: bG9jYWwtb25seS1rZXktbm90LWZvci1wcm9kdWN0aW8=
+      # JOFOTARA_URL defaults to the real system, and sending there stays blocked
+      # unless JOFOTARA_ALLOW_LIVE=true. Leave it off on any machine that is not production.
     depends_on:
       db: { condition: service_healthy }
 

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AppointmentModal, type Appointment } from '../components/AppointmentModal';
-import { Button, Card, Empty, ErrorBox, Loading, StatusBadge } from '../components/ui';
+import { Plus, Armchair, CalendarDays, CheckCircle2, Clock, Wallet } from 'lucide-react';
+import { Button, Card, Empty, ErrorBox, Loading, Stat, StatusBadge } from '../components/ui';
 import { WhatsAppButton } from '../components/WhatsApp';
 import { reminderText } from '../lib/whatsapp';
 import { api } from '../lib/api';
@@ -38,15 +39,15 @@ export function TodayPage() {
           <h1>{t('today.title')}</h1>
           <p className="muted">{dateOnly(d.date, tz)}</p>
         </div>
-        {perms.frontDesk && <Button onClick={() => setOpen('new')}>{t('calendar.newAppointment')}</Button>}
+        {perms.frontDesk && <Button onClick={() => setOpen('new')}><Plus size={18} aria-hidden /> {t('calendar.newAppointment')}</Button>}
       </div>
 
       <div className="stats">
-        <div className="stat"><span>{t('today.appointments')}</span><strong>{active.length}</strong></div>
-        <div className="stat"><span>{t('today.waiting')}</span><strong>{d.counts.arrived ?? 0}</strong></div>
-        <div className="stat"><span>{t('status.in_chair')}</span><strong>{d.counts.in_chair ?? 0}</strong></div>
-        <div className="stat"><span>{t('today.done')}</span><strong>{d.counts.completed ?? 0}</strong></div>
-        {perms.reports && <div className="stat"><span>{t('today.collected')}</span><strong>{money(d.collected, d.currency)}</strong></div>}
+        <Stat icon={CalendarDays} tone="blue" label={t('today.appointments')} value={active.length} />
+        <Stat icon={Clock} tone="amber" label={t('today.waiting')} value={d.counts.arrived ?? 0} />
+        <Stat icon={Armchair} tone="violet" label={t('status.in_chair')} value={d.counts.in_chair ?? 0} />
+        <Stat icon={CheckCircle2} tone="green" label={t('today.done')} value={d.counts.completed ?? 0} />
+        {perms.reports && <Stat icon={Wallet} tone="teal" label={t('today.collected')} value={money(d.collected, d.currency)} />}
       </div>
 
       <Card>
@@ -64,7 +65,7 @@ export function TodayPage() {
                   </td>
                   <td className="t-dentist"><span className="dot" style={{ background: a.dentist_color }} /> {a.dentist_name}</td>
                   <td className="t-status"><StatusBadge status={a.status} /></td>
-                  <td className="row gap end t-actions">
+                  <td className="cell-actions t-actions"><div className="row gap end">
                     {perms.frontDesk && QUICK_NEXT[a.status] && (
                       <Button onClick={() => advance.mutate({ id: a.id, status: QUICK_NEXT[a.status] })} disabled={advance.isPending}>
                         {t(`status.${QUICK_NEXT[a.status]}`)}
@@ -75,7 +76,7 @@ export function TodayPage() {
                         text={reminderText(me.clinic, a.first_name, a.starts_at)} />
                     )}
                     <Button variant="ghost" onClick={() => setOpen(a)}>{t('app.open')}</Button>
-                  </td>
+                  </div></td>
                 </tr>
               ))}
             </tbody>

@@ -2,6 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { CalendarCheck2, ReceiptText, Stethoscope } from 'lucide-react';
+import { BrandMark } from '../components/Layout';
 import { Button, ErrorBox, Field } from '../components/ui';
 import { api } from '../lib/api';
 import { setLanguage } from '../lib/i18n';
@@ -46,9 +48,18 @@ export function LoginPage() {
 
   return (
     <div className="auth-page">
+      <aside className="auth-brand" aria-hidden>
+        <div className="auth-brand-top"><BrandMark size={40} /> <strong>{t('app.name')}</strong></div>
+        <p className="auth-tagline">{t('auth.tagline')}</p>
+        <ul className="auth-points">
+          <li><CalendarCheck2 size={20} /> {t('auth.point1')}</li>
+          <li><Stethoscope size={20} /> {t('auth.point2')}</li>
+          <li><ReceiptText size={20} /> {t('auth.point3')}</li>
+        </ul>
+      </aside>
       <form className="auth-card" onSubmit={submit}>
         <div className="row between">
-          <h1>{mode === 'signup' ? t('auth.signUp') : mode === 'mfa' ? t('auth.mfaTitle') : t('app.name')}</h1>
+          <h1>{mode === 'signup' ? t('auth.signUp') : mode === 'mfa' ? t('auth.mfaTitle') : t('auth.signIn')}</h1>
           <button type="button" className="link-btn" onClick={() => setLanguage(i18n.language === 'ar' ? 'en' : 'ar')}>{t('app.language')}</button>
         </div>
         {mode === 'mfa' ? (

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Card, Empty, ErrorBox, Loading, StatusBadge } from '../components/ui';
+import { Card, EinvoiceBadge, Empty, ErrorBox, Loading, StatusBadge } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { dateOnly, money } from '../lib/format';
 import { useSession } from '../lib/session';
@@ -33,7 +33,7 @@ export function BillingPage() {
                     <td>{dateOnly(i.issued_at, me.clinic.timezone)}</td>
                     <td className="nowrap">{money(i.total, cur)}</td>
                     <td className="nowrap">{money(i.balance, cur)}</td>
-                    <td><StatusBadge status={i.status} /></td>
+                    <td><StatusBadge status={i.status} /> <EinvoiceBadge status={i.einvoice_status} /></td>
                   </tr>
                 ))}
               </tbody>

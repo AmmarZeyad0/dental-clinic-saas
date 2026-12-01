@@ -6,9 +6,10 @@ import { Button, Card, ErrorBox, Field, Loading, Tabs, useAsk } from '../compone
 import { api } from '../lib/api';
 import { dateTime } from '../lib/format';
 import { usePerms, useSession } from '../lib/session';
+import { EinvoicingSettings } from './EinvoicingSettings';
 import { ChangePasswordPage } from './Login';
 
-type Tab = 'clinic' | 'reminders' | 'staff' | 'procedures' | 'account' | 'audit';
+type Tab = 'clinic' | 'reminders' | 'staff' | 'procedures' | 'einvoicing' | 'account' | 'audit';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -18,6 +19,7 @@ export function SettingsPage() {
     ? [
         { id: 'clinic', label: t('settings.clinic') }, { id: 'reminders', label: t('settings.reminders') },
         { id: 'staff', label: t('settings.staff') }, { id: 'procedures', label: t('settings.procedures') },
+        { id: 'einvoicing', label: t('einv.tab') },
         { id: 'account', label: t('settings.account') }, { id: 'audit', label: t('settings.audit') },
       ]
     : [{ id: 'account', label: t('settings.account') }];
@@ -29,6 +31,7 @@ export function SettingsPage() {
       {tab === 'reminders' && <ReminderSettings />}
       {tab === 'staff' && <StaffSettings />}
       {tab === 'procedures' && <ProcedureSettings />}
+      {tab === 'einvoicing' && <EinvoicingSettings />}
       {tab === 'account' && <AccountSettings />}
       {tab === 'audit' && <AuditLog />}
     </div>
@@ -193,9 +196,13 @@ function StaffSettings() {
   );
 }
 
+// Exempt, zero-rated, then the sales-tax rates JoFotara accepts.
+const TAX_OPTIONS = ['Z', 'O', '16', '10', '8', '7', '5', '4', '3', '2', '1'];
+
 function ProcedureSettings() {
   const { t } = useTranslation();
   const me = useSession();
+  const salesTax = me.clinic.jofotara_enabled && me.clinic.jofotara_track === 'sales';
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ['procedures', 'all'], queryFn: () => api.get('/settings/procedures?all=true') });
   const blank = { code: '', nameEn: '', nameAr: '', defaultPrice: '' };
@@ -208,9 +215,10 @@ function ProcedureSettings() {
     <div className="stack">
       <Card>
         <p className="muted small">{t('settings.setPrices')}</p>
+        {salesTax && <p className="muted small">{t('einv.taxNote')}</p>}
         {list.isLoading ? <Loading /> : (
           <table className="table">
-            <thead><tr><th>{t('settings.code')}</th><th>{t('settings.nameEn')}</th><th>{t('settings.nameAr')}</th><th>{t('settings.price')} ({me.clinic.currency})</th><th>{t('settings.active')}</th></tr></thead>
+            <thead><tr><th>{t('settings.code')}</th><th>{t('settings.nameEn')}</th><th>{t('settings.nameAr')}</th><th>{t('settings.price')} ({me.clinic.currency})</th>{salesTax && <th>{t('einv.tax')}</th>}<th>{t('settings.active')}</th></tr></thead>
             <tbody>
               {list.data.map((p: any) => (
                 <tr key={p.id} className={p.active ? '' : 'faded'}>
@@ -222,6 +230,17 @@ function ProcedureSettings() {
                       onBlur={(e) => Number(e.target.value) !== Number(p.default_price) && update.mutate({ id: p.id, defaultPrice: Number(e.target.value) })} />
                     {Number(p.default_price) === 0 && <span className="text-danger small"> !</span>}
                   </td>
+                  {salesTax && (
+                    <td>
+                      <select aria-label={t('einv.tax')} value={p.tax_category === 'S' ? String(Number(p.tax_rate)) : p.tax_category}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          update.mutate(['Z', 'O'].includes(val) ? { id: p.id, taxCategory: val, taxRate: 0 } : { id: p.id, taxCategory: 'S', taxRate: Number(val) });
+                        }}>
+                        {TAX_OPTIONS.map((o) => <option key={o} value={o}>{o === 'Z' ? t('einv.exempt') : o === 'O' ? t('einv.zero') : `${o}%`}</option>)}
+                      </select>
+                    </td>
+                  )}
                   <td><input type="checkbox" checked={p.active} onChange={(e) => update.mutate({ id: p.id, active: e.target.checked })} /></td>
                 </tr>
               ))}

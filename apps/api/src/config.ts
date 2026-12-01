@@ -47,5 +47,14 @@ export const config = {
     httpSender: process.env.SMS_HTTP_SENDER ?? '',
   },
   workerIntervalMs: Number(process.env.WORKER_INTERVAL_MS ?? 5 * 60 * 1000),
+  // 32 random bytes, base64. Encrypts secrets stored in the database (JoFotara keys).
+  dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY ?? '',
+  jofotara: {
+    url: process.env.JOFOTARA_URL ?? 'https://backend.jofotara.gov.jo',
+    // JoFotara has no test environment: anything sent to the real one is a real tax record.
+    // Sending there is refused unless this is set, which only the production deployment does.
+    allowLive: process.env.JOFOTARA_ALLOW_LIVE === 'true',
+    timeoutMs: Number(process.env.JOFOTARA_TIMEOUT_MS ?? 30_000),
+  },
   maxUploadBytes: Number(process.env.MAX_UPLOAD_MB ?? 15) * 1024 * 1024,
 };

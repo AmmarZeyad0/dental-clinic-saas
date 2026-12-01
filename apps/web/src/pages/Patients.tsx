@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { DuplicateWarning, isDuplicate } from '../components/DuplicateWarning';
 import { inputToBody, PatientForm, patientToInput } from '../components/PatientForm';
+import { Search, UserPlus } from 'lucide-react';
 import { Button, Card, Empty, ErrorBox, Field, Loading, Modal } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { ageFrom, dateOnly } from '../lib/format';
@@ -40,11 +41,11 @@ export function PatientsPage() {
         <h1>{t('patients.title')}</h1>
         <div className="row gap">
           {perms.billingWrite && <Button variant="secondary" onClick={() => setModal('import')}>{t('patients.import')}</Button>}
-          {perms.frontDesk && <Button onClick={() => setModal('new')}>{t('patients.new')}</Button>}
+          {perms.frontDesk && <Button onClick={() => setModal('new')}><UserPlus size={18} aria-hidden /> {t('patients.new')}</Button>}
         </div>
       </div>
       <div className="row gap toolbar">
-        <input className="search" type="search" placeholder={t('patients.searchHint')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <div className="search-wrap"><Search size={18} aria-hidden className="search-icon" /><input className="search" type="search" placeholder={t('patients.searchHint')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></div>
         <label className="check"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> {t('patients.archived')}</label>
       </div>
       <Card>

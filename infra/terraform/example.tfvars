@@ -10,3 +10,6 @@ db_instance_class = "db.t4g.small"
 db_multi_az       = false
 api_desired_count = 2
 sms_driver        = "console"
+
+# JoFotara has no test environment: true only for the production stack, never staging.
+jofotara_allow_live = false

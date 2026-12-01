@@ -5,6 +5,8 @@ import { audit } from '../lib/audit.js';
 import { AppError, badRequest, notFound } from '../lib/errors.js';
 import { fils, idParam, money, optionalText, page, uuid } from '../lib/http.js';
 import { BILLING_WRITE, FRONT_DESK, requireRole } from '../middleware/auth.js';
+import QRCode from 'qrcode';
+import { prepareRetry, queueInvoice, queueReturn, sendInBackground } from '../einvoicing.js';
 
 export const billingRouter = Router();
 
@@ -33,7 +35,8 @@ billingRouter.get('/invoices', requireRole(...FRONT_DESK), async (req, res) => {
   const rows = await req.tx(async (db) => (await db.query(
     `select * from (
        select i.id, i.number, i.status, i.total, i.issued_at, i.patient_id, p.first_name, p.last_name, p.file_no,
-              (i.total - coalesce((select sum(amount) from payments y where y.invoice_id = i.id and y.voided_at is null), 0)) as balance
+              (i.total - coalesce((select sum(amount) from payments y where y.invoice_id = i.id and y.voided_at is null), 0)) as balance,
+              (select e.status from einvoices e where e.invoice_id = i.id and e.kind = 'invoice') as einvoice_status
          from invoices i join patients p on p.id = i.patient_id
         where ($1::uuid is null or i.patient_id = $1) and ($2::text is null or i.status = $2)
      ) x
@@ -49,14 +52,21 @@ billingRouter.get('/invoices/:id', requireRole(...FRONT_DESK), async (req, res) 
   const data = await req.tx(async (db) => {
     const invoice = await invoiceWithBalance(db, id);
     if (!invoice) throw notFound('Invoice');
-    const items = (await db.query('select * from invoice_items where invoice_id = $1 order by description', [id])).rows;
+    const items = (await db.query('select * from invoice_items where invoice_id = $1 order by line_no nulls last, description', [id])).rows;
+    const einvoices = (await db.query(
+      `select id, kind, doc_id, status, qr, errors, accepted_at from einvoices where invoice_id = $1 order by kind`, [id])).rows;
     const payments = (await db.query(
       `select y.*, u.full_name as received_by_name from payments y left join users u on u.id = y.received_by
         where y.invoice_id = $1 order by y.received_at`, [id])).rows;
     const clinic = (await db.query('select name, phone, address, currency from clinics')).rows[0];
     await audit(db, req, 'invoice.view', 'invoice', id);
-    return { ...invoice, items, payments, clinic };
+    return { ...invoice, items, payments, clinic, einvoices };
   });
+  // The receipt carries JoFotara's QR code; render it here so the page needs no extra library.
+  for (const e of data.einvoices) {
+    e.qr_image = e.qr ? await QRCode.toDataURL(e.qr, { errorCorrectionLevel: 'M', margin: 1, width: 220 }) : null;
+    delete e.qr;
+  }
   res.json(data);
 });
 
@@ -79,17 +89,23 @@ billingRouter.post('/invoices', requireRole(...BILLING_WRITE), async (req, res) 
       description: z.string().trim().min(1).max(300),
       quantity: z.number().int().min(1).max(1000).default(1),
       unitPrice: money,
-    })).max(50).default([]),
+      // Sales-tax registered clinics only: S at a rate, Z exempt (default), O zero-rated.
+      taxCategory: z.enum(['S', 'Z', 'O']).default('Z'),
+      taxRate: z.number().default(0),
+    }).refine((e) => (e.taxCategory === 'S' ? [1, 2, 3, 4, 5, 7, 8, 10, 16].includes(e.taxRate) : e.taxRate === 0),
+      { message: 'Tax rate does not match the category', path: ['taxRate'] })).max(50).default([]),
     discount: money.default(0),
     notes: optionalText(1000),
   }).parse(req.body);
   if (!b.treatmentIds.length && !b.extraItems.length) throw badRequest('EMPTY_INVOICE', 'Add at least one item');
 
-  const invoiceId = await req.tx(async (db) => {
+  const created = await req.tx(async (db) => {
     const { rows: treatments } = await db.query(
-      `select id, description, tooth, price, discount from treatments
-        where id = any($1::uuid[]) and patient_id = $2 and status = 'completed' and invoice_id is null
-        for update`,
+      `select t.id, t.description, t.tooth, t.price, t.discount,
+              coalesce(pr.tax_category, 'Z') as tax_category, coalesce(pr.tax_rate, 0) as tax_rate
+         from treatments t left join procedures pr on pr.id = t.procedure_id
+        where t.id = any($1::uuid[]) and t.patient_id = $2 and t.status = 'completed' and t.invoice_id is null
+        for update of t`,
       [b.treatmentIds, b.patientId],
     );
     if (treatments.length !== new Set(b.treatmentIds).size) {
@@ -101,6 +117,8 @@ billingRouter.post('/invoices', requireRole(...BILLING_WRITE), async (req, res) 
         description: t.tooth ? `${t.description} (#${t.tooth})` : (t.description as string),
         quantity: 1,
         unitPrice: Number(t.price) - Number(t.discount),
+        taxCategory: t.tax_category as string,
+        taxRate: Number(t.tax_rate),
       })),
       ...b.extraItems.map((e) => ({ treatmentId: null, ...e })),
     ];
@@ -114,26 +132,30 @@ billingRouter.post('/invoices', requireRole(...BILLING_WRITE), async (req, res) 
        values (app_clinic_id(), $1, $2, $3::numeric, $4::numeric, $3::numeric - $4::numeric, $5, app_user_id()) returning id`,
       [b.patientId, counter.n, fils(subtotal), fils(b.discount), b.notes ?? null],
     );
-    for (const i of items) {
+    for (const [n, i] of items.entries()) {
       await db.query(
-        `insert into invoice_items (clinic_id, invoice_id, treatment_id, description, quantity, unit_price, line_total)
-         values (app_clinic_id(), $1, $2, $3, $4::int, $5::numeric, $5::numeric * $4::int)`,
-        [inv.id, i.treatmentId, i.description, i.quantity, fils(i.unitPrice)],
+        `insert into invoice_items (clinic_id, invoice_id, treatment_id, description, quantity, unit_price, line_total,
+                                    line_no, tax_category, tax_rate)
+         values (app_clinic_id(), $1, $2, $3, $4::int, $5::numeric, $5::numeric * $4::int, $6, $7, $8)`,
+        [inv.id, i.treatmentId, i.description, i.quantity, fils(i.unitPrice), n + 1, i.taxCategory, i.taxRate],
       );
     }
     if (treatments.length) {
       await db.query('update treatments set invoice_id = $1 where id = any($2::uuid[])', [inv.id, b.treatmentIds]);
     }
     await audit(db, req, 'invoice.create', 'invoice', inv.id, { number: counter.n, items: items.length });
-    return inv.id as string;
+    // Same transaction: if the invoice exists, so does its e-invoice, and vice versa.
+    const einvoiceId = await queueInvoice(db, inv.id);
+    return { id: inv.id as string, einvoiceId };
   });
-  res.status(201).json({ id: invoiceId });
+  sendInBackground(req.auth.clinicId, [created.einvoiceId]);
+  res.status(201).json({ id: created.id });
 });
 
 billingRouter.post('/invoices/:id/void', requireRole('owner'), async (req, res) => {
   const id = idParam(req);
   const { reason } = z.object({ reason: z.string().trim().min(3).max(300) }).parse(req.body);
-  await req.tx(async (db) => {
+  const returnId = await req.tx(async (db) => {
     const { rows } = await db.query('select status from invoices where id = $1 for update', [id]);
     if (!rows[0]) throw notFound('Invoice');
     if (rows[0].status === 'void') throw new AppError(409, 'ALREADY_VOID', 'Invoice is already void');
@@ -143,7 +165,21 @@ billingRouter.post('/invoices/:id/void', requireRole('owner'), async (req, res) 
     await db.query(`update invoices set status = 'void', voided_at = now(), void_reason = $2 where id = $1`, [id, reason]);
     await db.query('update treatments set invoice_id = null where invoice_id = $1', [id]);
     await audit(db, req, 'invoice.void', 'invoice', id);
+    // An invoice JoFotara accepted cannot be deleted there: it gets an official return.
+    return queueReturn(db, id, reason);
   });
+  sendInBackground(req.auth.clinicId, [returnId]);
+  res.json({ ok: true });
+});
+
+// Owner: send an e-invoice again after fixing the settings (rejected) or checking the portal (unknown).
+billingRouter.post('/einvoices/:id/retry', requireRole('owner'), async (req, res) => {
+  const id = idParam(req);
+  await req.tx(async (db) => {
+    await prepareRetry(db, id);
+    await audit(db, req, 'einvoice.retry', 'einvoice', id);
+  });
+  sendInBackground(req.auth.clinicId, [id]);
   res.json({ ok: true });
 });
 

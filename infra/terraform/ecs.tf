@@ -62,6 +62,7 @@ resource "aws_iam_role_policy" "execution_secrets" {
         Resource = [
           aws_secretsmanager_secret.app_db.arn,
           aws_secretsmanager_secret.app_config.arn,
+          aws_secretsmanager_secret.app_crypto.arn,
           aws_db_instance.main.master_user_secret[0].secret_arn,
         ]
       },
@@ -133,10 +134,15 @@ locals {
     { name = "S3_BUCKET", value = aws_s3_bucket.uploads.bucket },
     { name = "AWS_REGION", value = var.region },
     { name = "SMS_DRIVER", value = var.sms_driver },
+    # JoFotara has no test environment. Only the real production stack turns this on.
+    { name = "JOFOTARA_ALLOW_LIVE", value = tostring(var.jofotara_allow_live) },
   ])
   app_db_secrets = [
     { name = "APP_DB_USER", valueFrom = "${aws_secretsmanager_secret.app_db.arn}:username::" },
     { name = "APP_DB_PASSWORD", valueFrom = "${aws_secretsmanager_secret.app_db.arn}:password::" },
+  ]
+  crypto_secrets = [
+    { name = "DATA_ENCRYPTION_KEY", valueFrom = "${aws_secretsmanager_secret.app_crypto.arn}:DATA_ENCRYPTION_KEY::" },
   ]
   sms_secrets = [
     for k in ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM", "SMS_HTTP_URL", "SMS_HTTP_API_KEY", "SMS_HTTP_SENDER"] :
@@ -172,7 +178,7 @@ resource "aws_ecs_task_definition" "api" {
     readonlyRootFilesystem = true
     portMappings           = [{ containerPort = 4000 }]
     environment            = local.app_env
-    secrets                = concat(local.app_db_secrets, local.sms_secrets)
+    secrets                = concat(local.app_db_secrets, local.sms_secrets, local.crypto_secrets)
     logConfiguration       = local.log_config["api"]
   }])
 }
@@ -192,7 +198,7 @@ resource "aws_ecs_task_definition" "worker" {
     readonlyRootFilesystem = true
     command                = ["node", "dist/worker.js"]
     environment            = local.app_env
-    secrets                = concat(local.app_db_secrets, local.sms_secrets)
+    secrets                = concat(local.app_db_secrets, local.sms_secrets, local.crypto_secrets)
     logConfiguration       = local.log_config["worker"]
   }])
 }

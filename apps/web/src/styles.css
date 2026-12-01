@@ -235,11 +235,66 @@ textarea { resize: vertical; }
 }
 
 @media (max-width: 860px) {
-  .shell { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-  .sidebar nav { flex-direction: row; flex-wrap: wrap; }
-  .sidebar-foot { margin: 0; flex-direction: row; }
-  .main { padding: 1rem; }
   .tooth { width: 32px; height: 40px; }
   .teeth-row { gap: 0.5rem; }
+}
+
+/* ---------- WhatsApp, quick add, dialogs ---------- */
+.btn-wa { background: #e8f8ee; color: #136c34; border-color: #bfe8cc; display: inline-flex; align-items: center; gap: 0.35rem; }
+.btn-wa:hover { background: #d4f2de; text-decoration: none; }
+.btn-icon { padding: 0.45rem 0.55rem; }
+.btn-disabled { opacity: 0.45; cursor: not-allowed; }
+.picker-none { margin: 0.4rem 0 0; }
+.picker-new { margin-top: 0.4rem; width: 100%; text-align: start; background: var(--brand-soft); color: var(--brand-dark); border: 1px dashed var(--brand); border-radius: 8px; padding: 0.55rem 0.65rem; font: inherit; font-weight: 600; cursor: pointer; }
+.picker-new:hover { background: #d5ece8; }
+.quick-patient { border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem; background: #fbfdfc; }
+.dup-warning { margin: 0; }
+.dup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.dup-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; color: var(--ink); }
+.ask-message { margin: 0; font-size: 1rem; }
+.page-head > .row { flex-wrap: wrap; }
+
+/* ---------- tablets and small laptops ---------- */
+/* Fingers need bigger targets than a mouse (iPad at the chair, tablet at reception). */
+@media (pointer: coarse) {
+  .btn, input, select, textarea, .tab, .nav-link { min-height: 44px; }
+  input[type='checkbox'] { width: 1.35rem; height: 1.35rem; min-height: 0; }
+  input[type='color'] { min-height: 0; }
+  .btn-ghost { padding-inline: 0.75rem; }
+  .picker-list button { padding: 0.75rem; }
+  .table td { padding-block: 0.7rem; }
+}
+
+@media (max-width: 1100px) {
+  /* Sidebar becomes a top bar: it took half the screen on an iPad before. */
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  /* Row 1: clinic name and account; row 2: the sections, scrollable if they do not fit. */
+  .sidebar { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.5rem 0.75rem; }
+  .brand { padding: 0 0.25rem; flex: none; }
+  .brand small { display: none; }
+  .sidebar nav { order: 3; flex-basis: 100%; min-width: 0; flex-direction: row; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .nav-link { white-space: nowrap; display: inline-flex; align-items: center; }
+  .sidebar-foot { margin: 0; margin-inline-start: auto; flex-direction: row; align-items: center; gap: 1rem; flex: none; padding: 0; }
+  .user-chip small { display: none; }
+  .main { padding: 1rem 1.25rem 2rem; }
+}
+
+@media (max-width: 700px) {
+  .user-chip { display: none; }
+  .main { padding: 0.75rem; }
+  .stat { min-width: 0; flex: 1 1 40%; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .table { display: block; overflow-x: auto; }
+  /* Today's list as stacked cards: time | name + status / dentist / actions. */
+  .today-table, .today-table tbody { display: block; overflow: visible; }
+  .today-table tr { display: grid; grid-template-columns: auto 1fr auto; gap: 0.2rem 0.75rem; align-items: center; padding: 0.7rem 0; border-bottom: 1px solid #edf1f0; }
+  .today-table tr:last-child { border-bottom: 0; }
+  .today-table td { display: block; border: 0; padding: 0; }
+  .today-table .t-time { grid-column: 1; grid-row: 1 / 3; align-self: start; }
+  .today-table .t-patient { grid-column: 2; grid-row: 1; }
+  .today-table .t-status { grid-column: 3; grid-row: 1; }
+  .today-table .t-dentist { grid-column: 2 / 4; grid-row: 2; font-size: 0.85rem; color: var(--muted); }
+  .today-table .t-actions { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: flex-start; margin-top: 0.35rem; }
+  .modal-backdrop { padding: 0; place-items: end center; }
+  .modal { border-radius: 14px 14px 0 0; max-height: 96vh; }
 }

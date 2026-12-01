@@ -2,14 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Button, Card, Empty, ErrorBox, Field, StatusBadge } from '../components/ui';
+import { Button, Card, Empty, ErrorBox, Field, StatusBadge, useAsk } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { dateOnly, dateTime, money } from '../lib/format';
 import { usePerms, useSession } from '../lib/session';
+import { balanceMessage } from '../lib/whatsapp';
+import { WhatsAppButton } from '../components/WhatsApp';
 
 const METHODS = ['cash', 'card', 'cliq', 'bank_transfer', 'other'];
 
-export function PatientBilling({ patientId, balance }: { patientId: string; balance: string }) {
+export function PatientBilling({ patientId, balance, patient }: { patientId: string; balance: string; patient: { first_name: string; phone: string | null } }) {
   const { t } = useTranslation();
   const me = useSession();
   const perms = usePerms();
@@ -33,8 +35,10 @@ export function PatientBilling({ patientId, balance }: { patientId: string; bala
       extraItems: extra.description && extra.unitPrice ? [{ description: extra.description, quantity: Number(extra.quantity || 1), unitPrice: Number(extra.unitPrice) }] : [],
     }),
     onSuccess: (res) => {
+      // Ready to take payment for the invoice just issued: reception only presses "Record payment".
+      const total = Math.max(selectedTotal, 0);
       setSelected([]); setDiscount('0'); setExtra({ description: '', quantity: '1', unitPrice: '' });
-      setPay((p) => ({ ...p, invoiceId: res.id }));
+      setPay((p) => ({ ...p, invoiceId: res.id, amount: total > 0 ? String(Number(total.toFixed(3))) : p.amount }));
       void invalidate();
     },
   });
@@ -58,15 +62,16 @@ export function PatientBilling({ patientId, balance }: { patientId: string; bala
     + (extra.unitPrice ? Number(extra.unitPrice) * Number(extra.quantity || 1) : 0) - Number(discount || 0);
   const unpaid = (invoices.data ?? []).filter((i: any) => i.status === 'issued' && Number(i.balance) > 0);
 
-  function askReason(): string | null {
-    const r = prompt(t('billing.voidReason'));
-    return r && r.trim().length >= 3 ? r.trim() : null;
-  }
+  const [dialog, ask] = useAsk();
+  const askReason = () => ask({ message: t('billing.voidReason'), input: 'text', minLength: 3, danger: true });
 
   return (
     <div className="stack">
       <div className="stats">
         <div className="stat"><span>{t('patients.balance')}</span><strong className={Number(balance) > 0 ? 'text-danger' : ''}>{money(balance, cur)}</strong></div>
+        {Number(balance) > 0 && (
+          <WhatsAppButton phone={patient.phone} label={t('wa.balance')} text={balanceMessage(me.clinic, patient.first_name, balance)} />
+        )}
       </div>
 
       {perms.billingWrite && (
@@ -141,7 +146,7 @@ export function PatientBilling({ patientId, balance }: { patientId: string; bala
                   <td className="row gap end">
                     <Link className="btn btn-ghost" to={`/print/invoice/${i.id}`} target="_blank">{t('app.print')}</Link>
                     {perms.ownerWrite && i.status === 'issued' && (
-                      <Button variant="ghost" onClick={() => { const reason = askReason(); if (reason) voidInvoice.mutate({ id: i.id, reason }); }}>{t('billing.void')}</Button>
+                      <Button variant="ghost" onClick={async () => { const reason = await askReason(); if (reason) voidInvoice.mutate({ id: i.id, reason }); }}>{t('billing.void')}</Button>
                     )}
                   </td>
                 </tr>
@@ -165,7 +170,7 @@ export function PatientBilling({ patientId, balance }: { patientId: string; bala
                   <td className="muted small">{p.received_by_name}</td>
                   <td className="end">
                     {p.voided_at ? <span className="muted small">{t('billing.voided')}</span>
-                      : perms.ownerWrite && <Button variant="ghost" onClick={() => { const reason = askReason(); if (reason) voidPayment.mutate({ id: p.id, reason }); }}>{t('billing.void')}</Button>}
+                      : perms.ownerWrite && <Button variant="ghost" onClick={async () => { const reason = await askReason(); if (reason) voidPayment.mutate({ id: p.id, reason }); }}>{t('billing.void')}</Button>}
                   </td>
                 </tr>
               ))}
@@ -173,6 +178,7 @@ export function PatientBilling({ patientId, balance }: { patientId: string; bala
           </table>
         )}
       </Card>
+      {dialog}
     </div>
   );
 }

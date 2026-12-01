@@ -46,7 +46,8 @@ export async function addStaff(owner: Client, role: 'dentist' | 'receptionist' |
 
 export async function addPatient(c: Client, overrides: Record<string, unknown> = {}) {
   const res = await c.post('/api/patients', {
-    firstName: 'Lina', lastName: 'Haddad', phone: '0791234567', consent: true, ...overrides,
+    // Fixtures reuse one phone number; duplicate-phone checks are tested on their own.
+    firstName: 'Lina', lastName: 'Haddad', phone: '0791234567', consent: true, confirmDuplicate: true, ...overrides,
   });
   if (res.status !== 201) throw new Error(`patient create failed: ${JSON.stringify(res.body)}`);
   return res.body.id as string;

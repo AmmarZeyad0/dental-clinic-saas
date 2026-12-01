@@ -203,6 +203,13 @@ billingRouter.post('/payments/:id/void', requireRole('owner'), async (req, res) 
 // ------------------------------------------------------------------ reports
 const dateParam = z.string().date();
 
+/** Each patient's balance: issued invoices minus every non-voided payment (including on account). */
+const PATIENT_BALANCES = `
+  select p.id, p.file_no, p.first_name, p.last_name, p.phone,
+         coalesce((select sum(total) from invoices i where i.patient_id = p.id and i.status = 'issued'), 0)
+         - coalesce((select sum(amount) from payments y where y.patient_id = p.id and y.voided_at is null), 0) as balance
+    from patients p`;
+
 billingRouter.get('/reports/daily', requireRole('owner', 'receptionist'), async (req, res) => {
   const { date } = z.object({ date: dateParam }).parse(req.query);
   const data = await req.tx(async (db) => {
@@ -256,9 +263,10 @@ billingRouter.get('/reports/summary', requireRole('owner'), async (req, res) => 
     const { rows: [patients] } = await db.query(
       'select count(*)::int as new_patients from patients where created_at >= $1 and created_at < $2',
       [range.start, range.end]);
+    // Same definition as /reports/outstanding: what patients owe right now,
+    // counting payments taken on account; patients in credit count as zero.
     const { rows: [outstanding] } = await db.query(
-      `select coalesce((select sum(total) from invoices where status = 'issued'), 0)
-            - coalesce((select sum(amount) from payments where voided_at is null and invoice_id is not null), 0) as total`);
+      `select coalesce(sum(greatest(balance, 0)), 0) as total from (${PATIENT_BALANCES}) b`);
     return {
       ...q, currency: range.currency, byDentist, collected: pay.collected, appointments: appt,
       newPatients: patients.new_patients, outstanding: fils(Number(outstanding.total)),
@@ -269,11 +277,6 @@ billingRouter.get('/reports/summary', requireRole('owner'), async (req, res) => 
 
 billingRouter.get('/reports/outstanding', requireRole('owner', 'receptionist'), async (req, res) => {
   const rows = await req.tx(async (db) => (await db.query(
-    `select * from (
-       select p.id, p.file_no, p.first_name, p.last_name, p.phone,
-              coalesce((select sum(total) from invoices i where i.patient_id = p.id and i.status = 'issued'), 0)
-              - coalesce((select sum(amount) from payments y where y.patient_id = p.id and y.voided_at is null), 0) as balance
-         from patients p
-     ) x where balance > 0 order by balance desc limit 500`)).rows);
+    `select * from (${PATIENT_BALANCES}) x where balance > 0 order by balance desc limit 500`)).rows);
   res.json(rows.map((r) => ({ ...r, balance: Number(r.balance).toFixed(3) })));
 });

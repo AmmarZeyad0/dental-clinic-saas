@@ -29,8 +29,31 @@ const patientFields = {
 
 const createSchema = z.object({
   ...patientFields,
-  consent: z.literal(true, { errorMap: () => ({ message: 'Patient consent is required' }) }),
+  consent: z.literal(true, { error: 'Patient consent is required' }),
+  // Set after reception has seen the duplicate-phone warning (e.g. siblings sharing a parent's phone).
+  confirmDuplicate: z.boolean().optional(),
 });
+
+/** Last 9 digits of a phone number: the Jordanian subscriber number, whatever prefix was typed. */
+export function phoneKey(phone: string | null | undefined): string | null {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  return digits.length >= 9 ? digits.slice(-9) : null;
+}
+
+/** Active patients whose main or second phone matches. */
+async function patientsWithPhone(db: Db, phone: string | null | undefined) {
+  const key = phoneKey(phone);
+  if (!key) return [];
+  const { rows } = await db.query(
+    `select id, file_no, first_name, last_name, phone from patients
+      where archived_at is null
+        and (right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = $1
+          or right(regexp_replace(coalesce(phone2, ''), '\\D', '', 'g'), 9) = $1)
+      order by file_no limit 5`,
+    [key],
+  );
+  return rows;
+}
 const updateSchema = z.object(patientFields).partial();
 
 const columns: Record<string, string> = {
@@ -70,18 +93,20 @@ patientsRouter.get('/', async (req, res) => {
   const archived = req.query.archived === 'true';
   const { limit, offset } = page(req);
   const digits = q.replace(/\D/g, '');
+  // Escape LIKE wildcards so a typed % or _ is matched literally.
+  const like = q.toLowerCase().replace(/[\\%_]/g, (ch) => `\\${ch}`);
   const rows = await req.tx(async (db) => (await db.query(
     `select p.id, p.file_no, p.first_name, p.last_name, p.phone, p.date_of_birth, p.gender, p.last_visit_at,
             (cardinality(p.allergies) + cardinality(p.conditions) > 0 or p.alert_notes is not null) as has_alerts
        from patients p
       where (p.archived_at is not null) = $1
         and ($2 = ''
-             or lower(p.first_name || ' ' || p.last_name) like '%' || lower($2) || '%'
+             or lower(p.first_name || ' ' || p.last_name) like '%' || $6 || '%'
              or ($3 <> '' and length($3) >= 3 and regexp_replace(coalesce(p.phone, ''), '\\D', '', 'g') like '%' || $3 || '%')
              or p.file_no::text = $2)
       order by p.last_name, p.first_name
       limit $4 offset $5`,
-    [archived, q, digits, limit, offset],
+    [archived, q, digits, limit, offset, like],
   )).rows);
   res.json(rows);
 });
@@ -89,6 +114,12 @@ patientsRouter.get('/', async (req, res) => {
 patientsRouter.post('/', requireRole(...FRONT_DESK), async (req, res) => {
   const body = createSchema.parse(req.body);
   const row = await req.tx(async (db) => {
+    if (!body.confirmDuplicate) {
+      const matches = await patientsWithPhone(db, body.phone);
+      if (matches.length) {
+        throw new AppError(409, 'DUPLICATE_PHONE', 'A patient with this phone number already exists', matches);
+      }
+    }
     const created = await insertPatient(db, req.auth.userId, body, true);
     await audit(db, req, 'patient.create', 'patient', created.id);
     return created;
@@ -165,7 +196,7 @@ patientsRouter.post('/import', requireRole(...BILLING_WRITE), async (req, res) =
   const body = z.object({
     csv: z.string().min(1).max(5_000_000),
     consentConfirmed: z.literal(true, {
-      errorMap: () => ({ message: 'Confirm the clinic holds consent for these patients' }),
+      error: 'Confirm the clinic holds consent for these patients',
     }),
   }).parse(req.body);
 

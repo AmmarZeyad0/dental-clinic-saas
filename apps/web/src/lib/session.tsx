@@ -7,6 +7,7 @@ export interface Me {
   clinic: {
     id: string; name: string; phone: string | null; timezone: string; currency: string; locale: 'ar' | 'en';
     day_start: string; day_end: string; working_days: number[]; subscription_status: string; trial_ends_at: string;
+    reminder_template: string;
   };
   writable: boolean;
 }

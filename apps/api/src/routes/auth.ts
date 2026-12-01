@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { withTenant, withoutTenant, type Db } from '../db.js';
 import { audit } from '../lib/audit.js';
-import { seedClinicDefaults } from '../lib/defaults.js';
+import { DEFAULT_TEMPLATES, seedClinicDefaults } from '../lib/defaults.js';
 import { AppError } from '../lib/errors.js';
 import { getDummyHash, hashPassword, newToken, passwordRules, sha256, verifyPassword } from '../lib/password.js';
 import { generateSecret, otpauthUrl, verifyTotp } from '../lib/totp.js';
@@ -143,10 +143,12 @@ authRouter.get('/me', requireAuth({ allowPasswordChange: true }), async (req, re
       await db.query(
         `select id, name, phone, address, timezone, currency, locale,
                 to_char(day_start, 'HH24:MI') as day_start, to_char(day_end, 'HH24:MI') as day_end,
-                working_days, plan, subscription_status, trial_ends_at
+                working_days, plan, subscription_status, trial_ends_at, reminder_template
            from clinics`,
       )
     ).rows[0];
+    // The wording the SMS worker uses, so WhatsApp reminders from the front desk match it.
+    clinic.reminder_template ||= DEFAULT_TEMPLATES.reminder[clinic.locale as 'ar' | 'en'];
     return { user, clinic };
   });
   res.json({ ...data, writable: req.auth.clinicWritable });

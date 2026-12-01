@@ -5,11 +5,12 @@ import { useParams } from 'react-router-dom';
 import { AppointmentModal } from '../components/AppointmentModal';
 import { DentalChart } from '../components/DentalChart';
 import { inputToBody, PatientForm, patientToInput } from '../components/PatientForm';
-import { Button, Card, Empty, ErrorBox, Field, Loading, StatusBadge, Tabs } from '../components/ui';
+import { Button, Card, Empty, ErrorBox, Field, Loading, StatusBadge, Tabs, useAsk } from '../components/ui';
 import { api } from '../lib/api';
 import { ageFrom, dateOnly, dateTime, money } from '../lib/format';
 import { usePerms, useSession } from '../lib/session';
 import { PatientBilling } from './PatientBilling';
+import { WhatsAppButton } from '../components/WhatsApp';
 
 type Tab = 'overview' | 'appointments' | 'chart' | 'treatments' | 'notes' | 'files' | 'billing';
 
@@ -53,6 +54,7 @@ export function PatientPage() {
         <div className="row gap">
           <div className="stat stat-inline"><span>{t('patients.balance')}</span><strong className={Number(p.balance) > 0 ? 'text-danger' : ''}>{money(p.balance, me.clinic.currency)}</strong></div>
           {p.next_appointment_at && <div className="stat stat-inline"><span>{t('patients.nextAppointment')}</span><strong>{dateTime(p.next_appointment_at, tz)}</strong></div>}
+          <WhatsAppButton phone={p.phone} />
           {perms.frontDesk && <Button onClick={() => setBooking(true)}>{t('patients.book')}</Button>}
         </div>
       </div>
@@ -68,7 +70,7 @@ export function PatientPage() {
       {tab === 'treatments' && <Treatments patientId={id} />}
       {tab === 'notes' && <Notes patientId={id} />}
       {tab === 'files' && <Files patientId={id} />}
-      {tab === 'billing' && <PatientBilling patientId={id} balance={p.balance} />}
+      {tab === 'billing' && <PatientBilling patientId={id} balance={p.balance} patient={p} />}
       {booking && <AppointmentModal defaults={{ patient: { id, name } }} onClose={() => setBooking(false)} />}
     </div>
   );
@@ -86,15 +88,17 @@ function Overview({ patient }: { patient: any }) {
     mutationFn: () => api.post(`/patients/${patient.id}/archive`, { archive: !patient.archived_at }),
     onSuccess: () => qc.invalidateQueries(),
   });
+  const [dialog, ask] = useAsk();
   return (
     <Card actions={perms.billingWrite && (
-      <Button variant="secondary" onClick={() => confirm(t('app.confirm')) && archive.mutate()}>
+      <Button variant="secondary" onClick={async () => (await ask({ message: t('app.confirm') })) && archive.mutate()}>
         {patient.archived_at ? t('patients.unarchive') : t('patients.archive')}
       </Button>
     )}>
       <PatientForm key={patient.updated_at} initial={patientToInput(patient)} disabled={!perms.frontDesk}
         busy={save.isPending} error={save.error} onSubmit={(v) => save.mutate(inputToBody(v))} />
       {save.isSuccess && <div className="alert alert-ok">{t('app.saved')}</div>}
+      {dialog}
     </Card>
   );
 }
@@ -156,6 +160,7 @@ function Treatments({ patientId }: { patientId: string }) {
     mutationFn: ({ id, status }: { id: string; status: string }) => api.patch(`/treatments/${id}`, { status }),
     onSuccess: invalidate,
   });
+  const [dialog, ask] = useAsk();
   const planStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api.post(`/plans/${id}/status`, { status }),
     onSuccess: invalidate,
@@ -211,7 +216,7 @@ function Treatments({ patientId }: { patientId: string }) {
                       <Button variant="secondary" onClick={() => update.mutate({ id: x.id, status: 'completed' })}>{t('treatments.complete')}</Button>
                     )}
                     {perms.clinicalWrite && !x.invoice_id && x.status !== 'cancelled' && (
-                      <Button variant="ghost" onClick={() => confirm(t('app.confirm')) && update.mutate({ id: x.id, status: 'cancelled' })}>{t('treatments.cancel')}</Button>
+                      <Button variant="ghost" onClick={async () => (await ask({ message: `${t('treatments.cancel')}: ${x.description}?`, danger: true })) && update.mutate({ id: x.id, status: 'cancelled' })}>{t('treatments.cancel')}</Button>
                     )}
                   </td>
                 </tr>
@@ -250,6 +255,7 @@ function Treatments({ patientId }: { patientId: string }) {
           </div>
         ))}
       </Card>
+      {dialog}
     </div>
   );
 }
@@ -357,6 +363,7 @@ function Files({ patientId }: { patientId: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['files', patientId] }),
   });
   const kinds = ['xray', 'photo', 'document', 'other'];
+  const [dialog, ask] = useAsk();
   return (
     <div className="stack">
       {perms.frontDesk && (
@@ -379,13 +386,14 @@ function Files({ patientId }: { patientId: string }) {
                   <td>{t(`files.${f.kind}`)}</td>
                   <td className="muted small">{(f.size_bytes / 1024).toFixed(0)} KB</td>
                   <td className="muted small">{dateTime(f.created_at, me.clinic.timezone)} · {f.uploaded_by_name}</td>
-                  <td className="end">{perms.ownerWrite && <Button variant="ghost" onClick={() => confirm(t('app.confirm')) && remove.mutate(f.id)}>{t('app.delete')}</Button>}</td>
+                  <td className="end">{perms.ownerWrite && <Button variant="ghost" onClick={async () => (await ask({ message: `${t('app.delete')}: ${f.original_name}?`, danger: true })) && remove.mutate(f.id)}>{t('app.delete')}</Button>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </Card>
+      {dialog}
     </div>
   );
 }

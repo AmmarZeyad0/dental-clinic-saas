@@ -27,7 +27,22 @@ const en = {
     TREATMENTS_UNAVAILABLE: 'Some treatments are no longer available to invoice.', DISCOUNT_TOO_HIGH: 'The discount is too high.',
     VALIDATION_FAILED: 'Some fields are missing or invalid.', FORBIDDEN: 'You do not have permission to do this.',
     SUBSCRIPTION_INACTIVE: 'Your subscription is not active. Data is read-only.', IMPORT_ERRORS: 'Some rows have problems. Nothing was imported.',
-    DUPLICATE: 'This record already exists.', FILE_TYPE: 'Allowed files: JPG, PNG, WEBP, PDF, DICOM.', TOO_LARGE: 'The file is too large.' },
+    DUPLICATE: 'This record already exists.', FILE_TYPE: 'Allowed files: JPG, PNG, WEBP, PDF, DICOM.', TOO_LARGE: 'The file is too large.',
+    DUPLICATE_PHONE: 'A patient with this phone number is already registered.', APPOINTMENT_CLOSED: 'This appointment is finished. Reopen it before moving it.',
+    INVALID_TIME: 'Check the appointment time and duration.', ALREADY_VOID: 'This is already void.', INVOICE_VOID: 'This invoice is void.',
+    EMPTY_INVOICE: 'Add at least one item to the invoice.', CANNOT_DEMOTE_SELF: 'You cannot deactivate or demote your own account.',
+    NOT_FOUND: 'This record no longer exists. Refresh the page.', TOO_MANY_REQUESTS: 'Too many attempts. Wait a few minutes and try again.',
+    INVALID_CSV: 'The CSV file could not be read.', TOO_MANY_ROWS: 'Import at most 20,000 patients at a time.', INVALID_TIMEZONE: 'Unknown timezone.',
+    MFA_ALREADY_ENABLED: 'Two-step verification is already on.', NO_FILE: 'Choose a file first.' },
+  fields: { firstName: 'First name', lastName: 'Last name', phone: 'Phone', phone2: 'Second phone', email: 'Email', dateOfBirth: 'Date of birth',
+    password: 'Password', newPassword: 'New password', tempPassword: 'Temporary password', fullName: 'Full name', clinicName: 'Clinic name',
+    amount: 'Amount', price: 'Price', discount: 'Discount', description: 'Description', tooth: 'Tooth', surfaces: 'Surfaces', reason: 'Reason',
+    unitPrice: 'Unit price', quantity: 'Quantity', name: 'Name', nameEn: 'English name', nameAr: 'Arabic name', defaultPrice: 'Price', title: 'Title' },
+  invalid: 'invalid',
+  quick: { notFound: 'No patient found.', create: 'New patient', createNamed: 'New patient: {{name}}', title: 'Register new patient', useThis: 'Use this patient', createAnyway: 'Different person, create new file', dupTitle: 'This phone number is already registered:', back: 'Back to search' },
+  wa: { button: 'WhatsApp', reminder: 'Send reminder on WhatsApp', balance: 'Send balance on WhatsApp', noPhone: 'No valid phone number', sent: 'Opened in WhatsApp',
+    balanceText: 'Hi {name}, this is {clinic}. Your current balance is {amount}. You can pay at your next visit or by CliQ. Thank you.' },
+  confirm: { title: 'Please confirm', yes: 'Yes, continue', reasonMin: 'Write at least 3 characters.' },
 };
 
 export default en;

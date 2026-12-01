@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../lib/api';
 
@@ -6,14 +6,17 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
   return <button type="button" className={`btn btn-${variant} ${className}`} {...props} />;
 }
 
-export function Field({ label, hint, children, wide }: { label: string; hint?: string; children: ReactNode; wide?: boolean }) {
-  return (
-    <label className={`field${wide ? ' field-wide' : ''}`}>
+/** A labelled input. Use `group` when the content holds several controls (a <label> must wrap only one). */
+export function Field({ label, hint, children, wide, group }: { label: string; hint?: string; children: ReactNode; wide?: boolean; group?: boolean }) {
+  const cls = `field${wide ? ' field-wide' : ''}`;
+  const inner = (
+    <>
       <span className="field-label">{label}</span>
       {children}
       {hint && <span className="field-hint">{hint}</span>}
-    </label>
+    </>
   );
+  return group ? <div className={cls} role="group" aria-label={label}>{inner}</div> : <label className={cls}>{inner}</label>;
 }
 
 export function ErrorBox({ error }: { error: unknown }) {
@@ -23,7 +26,8 @@ export function ErrorBox({ error }: { error: unknown }) {
   let details: string[] = [];
   if (error instanceof ApiError) {
     text = error.code === 'NETWORK' ? t('errors.network') : t(`errors.${error.code}`, { defaultValue: error.message });
-    if (error.fields) details = error.fields.map((f) => `${f.path}: ${f.message}`);
+    // Name the field in the user's language; the server's wording is English only.
+    if (error.fields) details = error.fields.map((f) => `${t(`fields.${f.path.split('.')[0]}`, { defaultValue: f.path })}: ${t('invalid')}`);
     if (Array.isArray(error.details)) details = (error.details as { row: number; message: string }[]).map((d) => `#${d.row}: ${d.message}`);
   }
   return (
@@ -34,12 +38,24 @@ export function ErrorBox({ error }: { error: unknown }) {
   );
 }
 
+// Open modals, newest last. Escape closes only the top one (e.g. a confirm over an appointment).
+const openModals: symbol[] = [];
+
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const me = Symbol('modal');
+    openModals.push(me);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && openModals[openModals.length - 1] === me) closeRef.current();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      openModals.splice(openModals.indexOf(me), 1);
+    };
+  }, []);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${wide ? ' modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
@@ -91,5 +107,58 @@ export function Card({ title, actions, children }: { title?: string; actions?: R
       )}
       {children}
     </section>
+  );
+}
+
+/**
+ * In-app replacement for window.confirm / window.prompt, which look broken on
+ * tablets and cannot be translated or styled.
+ *   const [dialog, ask] = useAsk();
+ *   if (await ask({ message })) ...                       // confirm
+ *   const reason = await ask({ message, input: 'text' }); // prompt (null = cancelled)
+ */
+interface AskOptions { message: string; input?: 'text' | 'password'; minLength?: number; danger?: boolean }
+
+export function useAsk(): [ReactNode, (o: AskOptions) => Promise<string | null>] {
+  const [opts, setOpts] = useState<AskOptions | null>(null);
+  const resolver = useRef<((v: string | null) => void) | null>(null);
+  const ask = useCallback((o: AskOptions) => new Promise<string | null>((resolve) => {
+    resolver.current = resolve;
+    setOpts(o);
+  }), []);
+  const finish = useCallback((v: string | null) => {
+    resolver.current?.(v);
+    resolver.current = null;
+    setOpts(null);
+  }, []);
+  return [opts ? <AskDialog key={opts.message} opts={opts} onDone={finish} /> : null, ask];
+}
+
+function AskDialog({ opts, onDone }: { opts: AskOptions; onDone: (v: string | null) => void }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState('');
+  const min = opts.input ? opts.minLength ?? 1 : 0;
+  const tooShort = !!opts.input && value.trim().length < min;
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!tooShort) onDone(opts.input ? value.trim() : 'yes');
+  }
+  return (
+    <Modal title={t('confirm.title')} onClose={() => onDone(null)}>
+      <form className="stack" onSubmit={submit}>
+        <p className="ask-message">{opts.message}</p>
+        {opts.input && (
+          <input type={opts.input} value={value} onChange={(e) => setValue(e.target.value)} autoFocus
+            aria-label={opts.message} />
+        )}
+        {opts.input && min > 1 && tooShort && value.length > 0 && <small className="muted">{t('confirm.reasonMin')}</small>}
+        <div className="row gap">
+          <Button type="submit" variant={opts.danger ? 'danger' : 'primary'} disabled={tooShort} autoFocus={!opts.input}>
+            {t('confirm.yes')}
+          </Button>
+          <Button variant="ghost" onClick={() => onDone(null)}>{t('app.cancel')}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

@@ -120,6 +120,13 @@ export function ChangePasswordPage({ forced, onDone }: { forced?: boolean; onDon
       <ErrorBox error={error} />
       {ok && !forced && <div className="alert alert-ok">{t('app.saved')}</div>}
       <Button type="submit">{t('auth.changePassword')}</Button>
+      {forced && (
+        <button type="button" className="link-btn" onClick={async () => {
+          await api.post('/auth/logout').catch(() => {});
+          qc.clear();
+          window.location.assign('/login');
+        }}>{t('nav.logout')}</button>
+      )}
     </form>
   );
   return forced ? <div className="auth-page">{form}</div> : form;

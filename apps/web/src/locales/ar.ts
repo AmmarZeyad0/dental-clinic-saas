@@ -29,7 +29,22 @@ const ar: Dict = {
     TREATMENTS_UNAVAILABLE: 'بعض العلاجات لم تعد متاحة للفوترة.', DISCOUNT_TOO_HIGH: 'الخصم أكبر من المسموح.',
     VALIDATION_FAILED: 'بعض الحقول ناقصة أو غير صحيحة.', FORBIDDEN: 'ليست لديك صلاحية لهذا الإجراء.',
     SUBSCRIPTION_INACTIVE: 'الاشتراك غير فعّال. البيانات للقراءة فقط.', IMPORT_ERRORS: 'بعض الأسطر فيها أخطاء. لم يتم استيراد شيء.',
-    DUPLICATE: 'هذا السجل موجود مسبقاً.', FILE_TYPE: 'الملفات المسموحة: JPG, PNG, WEBP, PDF, DICOM.', TOO_LARGE: 'الملف كبير جداً.' },
+    DUPLICATE: 'هذا السجل موجود مسبقاً.', FILE_TYPE: 'الملفات المسموحة: JPG, PNG, WEBP, PDF, DICOM.', TOO_LARGE: 'الملف كبير جداً.',
+    DUPLICATE_PHONE: 'يوجد مريض مسجّل بنفس رقم الهاتف.', APPOINTMENT_CLOSED: 'هذا الموعد منتهٍ. أعد فتحه قبل نقله.',
+    INVALID_TIME: 'تحقق من وقت الموعد ومدته.', ALREADY_VOID: 'تم إلغاؤه مسبقاً.', INVOICE_VOID: 'هذه الفاتورة ملغاة.',
+    EMPTY_INVOICE: 'أضف بنداً واحداً على الأقل إلى الفاتورة.', CANNOT_DEMOTE_SELF: 'لا يمكنك إيقاف حسابك أو تغيير صلاحيته.',
+    NOT_FOUND: 'هذا السجل لم يعد موجوداً. حدّث الصفحة.', TOO_MANY_REQUESTS: 'محاولات كثيرة. انتظر بضع دقائق ثم حاول مجدداً.',
+    INVALID_CSV: 'تعذّرت قراءة ملف CSV.', TOO_MANY_ROWS: 'استورد 20,000 مريض كحد أقصى في المرة الواحدة.', INVALID_TIMEZONE: 'منطقة زمنية غير معروفة.',
+    MFA_ALREADY_ENABLED: 'التحقق بخطوتين مفعّل مسبقاً.', NO_FILE: 'اختر ملفاً أولاً.' },
+  fields: { firstName: 'الاسم الأول', lastName: 'اسم العائلة', phone: 'الهاتف', phone2: 'هاتف إضافي', email: 'البريد الإلكتروني', dateOfBirth: 'تاريخ الميلاد',
+    password: 'كلمة المرور', newPassword: 'كلمة المرور الجديدة', tempPassword: 'كلمة المرور المؤقتة', fullName: 'الاسم الكامل', clinicName: 'اسم العيادة',
+    amount: 'المبلغ', price: 'السعر', discount: 'الخصم', description: 'الوصف', tooth: 'السن', surfaces: 'الأسطح', reason: 'السبب',
+    unitPrice: 'سعر الوحدة', quantity: 'الكمية', name: 'الاسم', nameEn: 'الاسم بالإنجليزية', nameAr: 'الاسم بالعربية', defaultPrice: 'السعر', title: 'العنوان' },
+  invalid: 'غير صحيح',
+  quick: { notFound: 'لم يتم العثور على مريض.', create: 'مريض جديد', createNamed: 'مريض جديد: {{name}}', title: 'تسجيل مريض جديد', useThis: 'اختيار هذا المريض', createAnyway: 'شخص آخر، افتح ملفاً جديداً', dupTitle: 'رقم الهاتف هذا مسجّل مسبقاً:', back: 'العودة للبحث' },
+  wa: { button: 'واتساب', reminder: 'إرسال تذكير عبر واتساب', balance: 'إرسال الرصيد عبر واتساب', noPhone: 'لا يوجد رقم هاتف صالح', sent: 'تم الفتح في واتساب',
+    balanceText: 'مرحباً {name}، معك {clinic}. رصيدك المستحق حالياً {amount}. يمكنك الدفع في زيارتك القادمة أو عبر كليك. شكراً لك.' },
+  confirm: { title: 'تأكيد', yes: 'نعم، متابعة', reasonMin: 'اكتب 3 أحرف على الأقل.' },
 };
 
 export default ar;

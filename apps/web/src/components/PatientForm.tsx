@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { splitList } from '../lib/format';
 import { Button, ErrorBox, Field } from './ui';
@@ -30,9 +30,9 @@ export function inputToBody(v: PatientInput) {
   };
 }
 
-export function PatientForm({ initial, isNew, onSubmit, error, busy, disabled }: {
+export function PatientForm({ initial, isNew, onSubmit, error, busy, disabled, notice }: {
   initial: PatientInput; isNew?: boolean; onSubmit: (v: PatientInput, consent: boolean) => void;
-  error?: unknown; busy?: boolean; disabled?: boolean;
+  error?: unknown; busy?: boolean; disabled?: boolean; notice?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [v, setV] = useState(initial);
@@ -76,6 +76,7 @@ export function PatientForm({ initial, isNew, onSubmit, error, busy, disabled }:
             {t('patients.consent')}
           </label>
         )}
+        {notice && <div className="field-wide">{notice}</div>}
         <div className="field-wide"><ErrorBox error={error} /></div>
         <div className="field-wide"><Button type="submit" disabled={busy}>{t('app.save')}</Button></div>
       </fieldset>

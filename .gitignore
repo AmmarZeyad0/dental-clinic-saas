@@ -9,3 +9,5 @@ coverage
 *.tfvars
 !example.tfvars
 backend.hcl
+test-results/
+playwright-report/

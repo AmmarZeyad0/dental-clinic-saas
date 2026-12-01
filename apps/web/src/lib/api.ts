@@ -29,6 +29,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = data?.error ?? {};
+    if (res.status === 429) throw new ApiError(429, 'TOO_MANY_REQUESTS', 'Too many requests');
     throw new ApiError(res.status, e.code ?? 'UNKNOWN', e.message ?? res.statusText, e.details, e.fields);
   }
   return data as T;

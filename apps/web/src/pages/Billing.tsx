@@ -6,6 +6,8 @@ import { Card, Empty, ErrorBox, Loading, StatusBadge } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { dateOnly, money } from '../lib/format';
 import { useSession } from '../lib/session';
+import { balanceMessage } from '../lib/whatsapp';
+import { WhatsAppButton } from '../components/WhatsApp';
 
 export function BillingPage() {
   const { t } = useTranslation();
@@ -47,6 +49,7 @@ export function BillingPage() {
                     <td><Link to={`/patients/${p.id}`}>{p.first_name} {p.last_name}</Link> <small className="muted">#{p.file_no}</small></td>
                     <td dir="ltr" className="align-start">{p.phone}</td>
                     <td className="end nowrap text-danger">{money(p.balance, cur)}</td>
+                    <td className="end"><WhatsAppButton compact phone={p.phone} label={t('wa.balance')} text={balanceMessage(me.clinic, p.first_name, p.balance)} /></td>
                   </tr>
                 ))}
               </tbody>

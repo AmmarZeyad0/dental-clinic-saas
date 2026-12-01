@@ -5,7 +5,10 @@ import { Link } from 'react-router-dom';
 import { api, qs } from '../lib/api';
 import { zonedParts, zonedToUtc } from '../lib/format';
 import { usePerms, useSession } from '../lib/session';
-import { Button, ErrorBox, Field, Modal, StatusBadge } from './ui';
+import { reminderText } from '../lib/whatsapp';
+import { DuplicateWarning, isDuplicate } from './DuplicateWarning';
+import { Button, ErrorBox, Field, Modal, StatusBadge, useAsk } from './ui';
+import { WhatsAppButton } from './WhatsApp';
 
 export interface Appointment {
   id: string; patient_id: string; dentist_id: string; starts_at: string; ends_at: string; status: string;
@@ -30,12 +33,15 @@ export function useDentists() {
   return (q.data ?? []).filter((s) => s.active && (s.role === 'dentist' || s.role === 'owner'));
 }
 
-export function PatientPicker({ value, onChange }: { value: { id: string; name: string } | null; onChange: (p: { id: string; name: string } | null) => void }) {
+type Picked = { id: string; name: string };
+
+export function PatientPicker({ value, onChange }: { value: Picked | null; onChange: (p: Picked | null) => void }) {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
+  const [creating, setCreating] = useState(false);
   useEffect(() => {
-    const id = setTimeout(() => setDebounced(q), 250);
+    const id = setTimeout(() => setDebounced(q.trim()), 250);
     return () => clearTimeout(id);
   }, [q]);
   const results = useQuery({
@@ -51,20 +57,80 @@ export function PatientPicker({ value, onChange }: { value: { id: string; name: 
       </div>
     );
   }
+  if (creating) {
+    return <QuickPatient seed={q} onCancel={() => setCreating(false)} onDone={(p) => { setCreating(false); onChange(p); }} />;
+  }
+  const none = debounced.length >= 2 && results.data && results.data.length === 0;
   return (
     <div className="picker">
-      <input placeholder={t('patients.searchHint')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+      <input placeholder={t('patients.searchHint')} aria-label={t('calendar.patient')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
       {results.data && results.data.length > 0 && (
         <ul className="picker-list">
           {results.data.map((p: { id: string; first_name: string; last_name: string; phone: string; file_no: number }) => (
             <li key={p.id}>
               <button type="button" onClick={() => onChange({ id: p.id, name: `${p.first_name} ${p.last_name}` })}>
-                {p.first_name} {p.last_name} <small className="muted">#{p.file_no} {p.phone}</small>
+                {p.first_name} {p.last_name} <small className="muted">#{p.file_no} <span dir="ltr">{p.phone}</span></small>
               </button>
             </li>
           ))}
         </ul>
       )}
+      {none && <p className="muted small picker-none">{t('quick.notFound')}</p>}
+      <button type="button" className="picker-new" onClick={() => setCreating(true)}>
+        + {none ? t('quick.createNamed', { name: q.trim() }) : t('quick.create')}
+      </button>
+    </div>
+  );
+}
+
+/** Turns what was typed in the search box into a head start on the new file. */
+function seedFields(seed: string) {
+  const s = seed.trim();
+  if (/^[\d\s+\-()]{6,}$/.test(s)) return { firstName: '', lastName: '', phone: s };
+  const [first = '', ...rest] = s.split(/\s+/);
+  return { firstName: first, lastName: rest.join(' '), phone: '' };
+}
+
+/**
+ * Minimal registration for a new caller: name, phone and consent. The rest of
+ * the file (date of birth, medical history) is filled in when they arrive.
+ * Not a <form>: it sits inside the appointment form.
+ */
+function QuickPatient({ seed, onDone, onCancel }: { seed: string; onDone: (p: Picked) => void; onCancel: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [v, setV] = useState(() => seedFields(seed));
+  const [consent, setConsent] = useState(false);
+  const create = useMutation({
+    mutationFn: (confirmDuplicate: boolean) =>
+      api.post<{ id: string }>('/patients', { ...v, phone: v.phone || null, consent, confirmDuplicate }),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ['patients'] });
+      onDone({ id: res.id, name: `${v.firstName.trim()} ${v.lastName.trim()}` });
+    },
+  });
+  const ready = v.firstName.trim() && v.lastName.trim() && consent && !create.isPending;
+  const submit = (confirmDuplicate = false) => ready && create.mutate(confirmDuplicate);
+  return (
+    <div className="quick-patient stack" onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); submit(); } }}>
+      <strong>{t('quick.title')}</strong>
+      <div className="form-grid">
+        <Field label={t('patients.firstName')}><input value={v.firstName} onChange={(e) => setV({ ...v, firstName: e.target.value })} autoFocus={!v.firstName} maxLength={80} /></Field>
+        <Field label={t('patients.lastName')}><input value={v.lastName} onChange={(e) => setV({ ...v, lastName: e.target.value })} maxLength={80} /></Field>
+        <Field label={t('patients.phone')}><input type="tel" dir="ltr" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} placeholder="07XXXXXXXX" autoFocus={!!v.firstName} /></Field>
+      </div>
+      <label className="check consent">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        {t('patients.consent')}
+      </label>
+      <DuplicateWarning error={create.error} busy={create.isPending}
+        onUse={(m) => onDone({ id: m.id, name: `${m.first_name} ${m.last_name}` })}
+        onCreateAnyway={() => submit(true)} />
+      {!isDuplicate(create.error) && <ErrorBox error={create.error} />}
+      <div className="row gap">
+        <Button onClick={() => submit()} disabled={!ready}>{t('quick.create')}</Button>
+        <Button variant="ghost" onClick={onCancel}>{t('quick.back')}</Button>
+      </div>
     </div>
   );
 }
@@ -106,6 +172,7 @@ export function AppointmentModal({ appointment, defaults, onClose }: {
     },
     onSuccess: () => { void qc.invalidateQueries(); onClose(); },
   });
+  const [dialog, ask] = useAsk();
   const setStatus = useMutation({
     mutationFn: (status: string) => api.post(`/appointments/${appointment!.id}/status`, { status }),
     onSuccess: () => { void qc.invalidateQueries(); onClose(); },
@@ -129,11 +196,22 @@ export function AppointmentModal({ appointment, defaults, onClose }: {
             <StatusBadge status={appointment.status} />
           </div>
           {appointment.has_alerts && <div className="alert alert-error">⚠ {t('patients.alerts')}</div>}
-          {appointment.reminder_sent_at && <small className="muted">✓ {t('calendar.reminderSent')}</small>}
+          <div className="row gap wrap">
+            {appointment.phone && <span dir="ltr" className="muted">{appointment.phone}</span>}
+            {appointment.reminder_sent_at && <small className="muted">✓ {t('calendar.reminderSent')}</small>}
+            {['booked', 'confirmed'].includes(appointment.status) && (
+              <WhatsAppButton phone={appointment.phone} label={t('wa.reminder')}
+                text={reminderText(me.clinic, appointment.first_name, appointment.starts_at)} />
+            )}
+          </div>
           {perms.frontDesk && (
             <div className="row gap wrap">
               {NEXT[appointment.status].map((s) => (
-                <Button key={s} variant={s === 'cancelled' || s === 'no_show' ? 'secondary' : 'primary'} onClick={() => setStatus.mutate(s)} disabled={setStatus.isPending}>
+                <Button key={s} variant={s === 'cancelled' || s === 'no_show' ? 'secondary' : 'primary'} onClick={async () => {
+                  // A mis-tap on cancel / no-show frees the slot; ask first.
+                  if (['cancelled', 'no_show'].includes(s) && !(await ask({ message: `${t(`status.${s}`)}?`, danger: true }))) return;
+                  setStatus.mutate(s);
+                }} disabled={setStatus.isPending}>
                   {t(`status.${s}`)}
                 </Button>
               ))}
@@ -145,7 +223,7 @@ export function AppointmentModal({ appointment, defaults, onClose }: {
       )}
       <form className="form-grid" onSubmit={submit}>
         {!appointment && (
-          <Field label={t('calendar.patient')} wide>
+          <Field label={t('calendar.patient')} wide group>
             <PatientPicker value={patient} onChange={setPatient} />
           </Field>
         )}
@@ -174,6 +252,7 @@ export function AppointmentModal({ appointment, defaults, onClose }: {
           </div>
         )}
       </form>
+      {dialog}
     </Modal>
   );
 }

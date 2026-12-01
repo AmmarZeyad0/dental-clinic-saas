@@ -62,7 +62,7 @@ export function createApp() {
     res.json({ ok: true });
   });
 
-  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: config.env === 'test' ? 1000 : 30, standardHeaders: 'draft-7', legacyHeaders: false });
+  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: config.authRateLimit, standardHeaders: 'draft-7', legacyHeaders: false });
   app.use('/api/auth/login', authLimiter);
   app.use('/api/auth/signup', authLimiter);
   app.use('/api/auth/mfa/verify', authLimiter);

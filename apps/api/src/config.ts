@@ -27,6 +27,8 @@ export const config = {
   // CA bundle for verifying the database certificate (the RDS bundle is baked into the image).
   databaseSslCaFile: process.env.DATABASE_SSL_CA_FILE ?? '',
   sessionHours: Number(process.env.SESSION_HOURS ?? 12),
+  // Sign-in / sign-up attempts per IP per 15 minutes. Raised only for automated end-to-end runs.
+  authRateLimit: Number(process.env.AUTH_RATE_LIMIT ?? (nodeEnv === 'test' ? 1000 : 30)),
   // Comma-separated origins allowed to call the API from a browser (dev only; prod serves same-origin).
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').filter(Boolean),
   storage: {

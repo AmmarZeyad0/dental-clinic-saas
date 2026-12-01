@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Staff } from '../components/AppointmentModal';
-import { Button, Card, ErrorBox, Field, Loading, Tabs } from '../components/ui';
+import { Button, Card, ErrorBox, Field, Loading, Tabs, useAsk } from '../components/ui';
 import { api } from '../lib/api';
 import { dateTime } from '../lib/format';
 import { usePerms, useSession } from '../lib/session';
@@ -74,7 +74,7 @@ function ClinicForm({ c }: { c: any }) {
         </Field>
         <Field label={t('settings.dayStart')}><input type="time" value={v.dayStart} onChange={(e) => setV({ ...v, dayStart: e.target.value })} /></Field>
         <Field label={t('settings.dayEnd')}><input type="time" value={v.dayEnd} onChange={(e) => setV({ ...v, dayEnd: e.target.value })} /></Field>
-        <Field label={t('settings.workingDays')} wide>
+        <Field label={t('settings.workingDays')} wide group>
           <div className="row gap wrap">
             {days.map((d, i) => (
               <label key={i} className="check">
@@ -137,6 +137,7 @@ function StaffSettings() {
   const update = useMutation({ mutationFn: ({ id, ...body }: { id: string } & Record<string, unknown>) => api.patch(`/settings/staff/${id}`, body), onSuccess: invalidate });
   const reset = useMutation({ mutationFn: ({ id, tempPassword }: { id: string; tempPassword: string }) => api.post(`/settings/staff/${id}/reset-password`, { tempPassword }) });
   const roles = ['owner', 'dentist', 'receptionist', 'assistant'];
+  const [dialog, ask] = useAsk();
 
   return (
     <div className="stack">
@@ -159,8 +160,8 @@ function StaffSettings() {
                   <td><input type="checkbox" checked={s.active} disabled={s.id === me.user.id} onChange={(e) => update.mutate({ id: s.id, active: e.target.checked })} /></td>
                   <td className="end">
                     {s.id !== me.user.id && (
-                      <Button variant="ghost" onClick={() => {
-                        const p = prompt(t('settings.tempPassword'));
+                      <Button variant="ghost" onClick={async () => {
+                        const p = await ask({ message: `${t('settings.tempPassword')} (${s.full_name})`, input: 'text', minLength: 10 });
                         if (p) reset.mutate({ id: s.id, tempPassword: p });
                       }}>{t('settings.resetPassword')}</Button>
                     )}
@@ -187,6 +188,7 @@ function StaffSettings() {
           <div className="field-wide"><Button type="submit" disabled={add.isPending}>{t('app.add')}</Button></div>
         </form>
       </Card>
+      {dialog}
     </div>
   );
 }
@@ -253,6 +255,7 @@ function AccountSettings() {
     mutationFn: () => api.post('/auth/mfa/enable', { code }),
     onSuccess: () => { setSetup(null); setCode(''); void qc.invalidateQueries({ queryKey: ['me'] }); },
   });
+  const [dialog, ask] = useAsk();
   const disable = useMutation({
     mutationFn: (password: string) => api.post('/auth/mfa/disable', { password }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
@@ -262,7 +265,7 @@ function AccountSettings() {
       <Card title={t('auth.changePassword')}><ChangePasswordPage /></Card>
       <Card title={`${t('settings.mfa')}: ${me.user.mfa_enabled ? t('settings.mfaOn') : t('settings.mfaOff')}`}>
         {me.user.mfa_enabled ? (
-          <Button variant="secondary" onClick={() => { const p = prompt(t('auth.password')); if (p) disable.mutate(p); }}>{t('settings.mfaDisable')}</Button>
+          <Button variant="secondary" onClick={async () => { const p = await ask({ message: t('auth.password'), input: 'password' }); if (p) disable.mutate(p); }}>{t('settings.mfaDisable')}</Button>
         ) : setup ? (
           <form className="stack" onSubmit={(e: FormEvent) => { e.preventDefault(); enable.mutate(); }}>
             <p className="small">{t('settings.mfaScan')}</p>
@@ -275,6 +278,7 @@ function AccountSettings() {
           <Button onClick={() => start.mutate()}>{t('settings.mfaSetup')}</Button>
         )}
         <ErrorBox error={start.error ?? enable.error ?? disable.error} />
+        {dialog}
       </Card>
     </div>
   );

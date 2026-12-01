@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
+import { DuplicateWarning, isDuplicate } from '../components/DuplicateWarning';
 import { inputToBody, PatientForm, patientToInput } from '../components/PatientForm';
 import { Button, Card, Empty, ErrorBox, Field, Loading, Modal } from '../components/ui';
 import { api, qs } from '../lib/api';
@@ -27,8 +28,9 @@ export function PatientsPage() {
     queryKey: ['patients', debounced, archived],
     queryFn: () => api.get(`/patients${qs({ q: debounced, archived: archived || undefined, limit: 100 })}`),
   });
+  const [draft, setDraft] = useState<object | null>(null);
   const create = useMutation({
-    mutationFn: (body: object) => api.post<{ id: string }>('/patients', body),
+    mutationFn: (body: object) => { setDraft(body); return api.post<{ id: string }>('/patients', body); },
     onSuccess: (res) => { void qc.invalidateQueries({ queryKey: ['patients'] }); navigate(`/patients/${res.id}`); },
   });
 
@@ -70,7 +72,10 @@ export function PatientsPage() {
       </Card>
       {modal === 'new' && (
         <Modal title={t('patients.new')} onClose={() => setModal(null)} wide>
-          <PatientForm isNew initial={patientToInput()} busy={create.isPending} error={create.error}
+          <PatientForm isNew initial={patientToInput()} busy={create.isPending}
+            error={isDuplicate(create.error) ? null : create.error}
+            notice={<DuplicateWarning error={create.error} busy={create.isPending}
+              onCreateAnyway={() => draft && create.mutate({ ...draft, confirmDuplicate: true })} />}
             onSubmit={(v, consent) => create.mutate({ ...inputToBody(v), consent })} />
         </Modal>
       )}

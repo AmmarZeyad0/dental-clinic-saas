@@ -29,7 +29,7 @@ Jordan's Personal Data Protection Law (Law No. 24 of 2023) has applied since 17 
 1. **Hosting location.** AWS has no region in Jordan, so hosting on AWS is a cross-border transfer. Get legal confirmation for your chosen region, or host with a Jordanian provider.
 2. **DPO.** Appoint a Data Protection Officer (required when processing sensitive data).
 3. **Agreements.** A data processing agreement with each clinic, plus Terms of Service and a Privacy Policy, in Arabic.
-4. **Consent wording.** Have the lawyer approve the consent text in `apps/web/src/locales/ar.ts` (`patients.consent`) and, ideally, a paper or tablet form the patient signs.
+4. **Consent wording.** Have the lawyer approve the consent text in `apps/web/src/locales/ar.ts` (`patients.consent`) and, ideally, a paper or tablet form the patient signs. If the clinic uses the WhatsApp buttons, the consent should say the clinic may contact the patient on WhatsApp: the message (first name, appointment time or balance) passes through Meta's servers outside Jordan. The buttons only open WhatsApp on the receptionist's device; nothing is sent from our servers and nothing about the message is stored.
 5. **Enforce MFA for owners.** It is optional in v1. Turn it on for every owner account at minimum.
 6. **Restore drill.** Restore an RDS snapshot to a new instance and check the data before the pilot starts (RUNBOOK.md).
 7. **Breach plan.** Who you call, how you notify clinics and the regulator, how you revoke access. Write it down.

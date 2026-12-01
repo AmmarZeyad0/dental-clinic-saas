@@ -107,14 +107,23 @@ appointmentsRouter.patch('/:id', requireRole(...FRONT_DESK), async (req, res) =>
     notes: optionalText(1000),
     startsAt: z.string().optional(),
   }).parse(req.body);
-  const times = body.startsAt ? timesSchema.parse(req.body) : null;
+  const requested = body.startsAt ? timesSchema.parse(req.body) : null;
   await req.tx(async (db) => {
-    const { rows } = await db.query('select status from appointments where id = $1 for update', [id]);
+    const { rows } = await db.query(
+      'select status, dentist_id, starts_at, ends_at from appointments where id = $1 for update', [id]);
     if (!rows[0]) throw notFound('Appointment');
-    if (['completed', 'cancelled', 'no_show'].includes(rows[0].status) && (times || body.dentistId)) {
+    // The edit form always sends the time and dentist. Only treat them as a
+    // change when they actually differ, so editing notes never resends the
+    // reminder or trips the "closed appointment" rule.
+    const times = requested
+      && (new Date(rows[0].starts_at).getTime() !== new Date(requested.start).getTime()
+        || new Date(rows[0].ends_at).getTime() !== new Date(requested.end).getTime())
+      ? requested : null;
+    const dentistChanged = !!body.dentistId && body.dentistId !== rows[0].dentist_id;
+    if (['completed', 'cancelled', 'no_show'].includes(rows[0].status) && (times || dentistChanged)) {
       throw new AppError(409, 'APPOINTMENT_CLOSED', 'Reopen the appointment before moving it');
     }
-    if (body.dentistId) await assertDentist(db, body.dentistId);
+    if (dentistChanged) await assertDentist(db, body.dentistId!);
     await db.query(
       `update appointments
           set dentist_id = coalesce($2, dentist_id),
@@ -125,7 +134,7 @@ appointmentsRouter.patch('/:id', requireRole(...FRONT_DESK), async (req, res) =>
               reminder_sent_at = case when $3 is not null then null else reminder_sent_at end,
               updated_at = now()
         where id = $1`,
-      [id, body.dentistId ?? null, times?.start ?? null, times?.end ?? null,
+      [id, dentistChanged ? body.dentistId : null, times?.start ?? null, times?.end ?? null,
        body.reason !== undefined, body.reason ?? null, body.notes !== undefined, body.notes ?? null],
     );
     if (times) {

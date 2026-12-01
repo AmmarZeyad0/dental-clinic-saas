@@ -8,6 +8,7 @@ export interface Me {
     id: string; name: string; phone: string | null; timezone: string; currency: string; locale: 'ar' | 'en';
     day_start: string; day_end: string; working_days: number[]; subscription_status: string; trial_ends_at: string;
     reminder_template: string;
+    jofotara_enabled: boolean; jofotara_track: 'income' | 'sales';
   };
   writable: boolean;
 }

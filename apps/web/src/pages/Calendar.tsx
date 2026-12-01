@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppointmentModal, useDentists, type Appointment } from '../components/AppointmentModal';
+import { Plus } from 'lucide-react';
 import { Button, Empty, ErrorBox } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { addDays, dateOnly, fromMinutes, timeOnly, todayIn, toMinutes, zonedParts, zonedToUtc } from '../lib/format';
@@ -65,7 +66,7 @@ export function CalendarPage() {
           <Button variant="secondary" onClick={() => setDay(todayIn(tz))}>{t('calendar.today')}</Button>
           <Button variant="secondary" onClick={() => setDay(addDays(day, 1))} aria-label={t('calendar.next')}>{rtl ? '‹' : '›'}</Button>
           <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
-          {perms.frontDesk && <Button onClick={() => setModal({})}>{t('calendar.newAppointment')}</Button>}
+          {perms.frontDesk && <Button onClick={() => setModal({})}><Plus size={18} aria-hidden /> {t('calendar.newAppointment')}</Button>}
         </div>
       </div>
       <ErrorBox error={appts.error} />

@@ -71,3 +71,9 @@ variable "alarm_email" {
   description = "Email that receives CloudWatch alarms. Confirm the subscription email AWS sends."
   type        = string
 }
+
+variable "jofotara_allow_live" {
+  description = "Send e-invoices to the real JoFotara. JoFotara has no test environment: true only for the production stack, never staging."
+  type        = bool
+  default     = false
+}

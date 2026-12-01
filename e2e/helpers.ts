@@ -83,7 +83,7 @@ export async function signInAs(browser: Browser, user: { email: string; password
 /** Direct database access for states the UI cannot create (e.g. a lapsed subscription). */
 export async function sql(text: string, params: unknown[] = []) {
   const url = new URL(process.env.E2E_PG_ADMIN_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres');
-  url.pathname = '/clinic_e2e';
+  url.pathname = `/${process.env.E2E_DB_NAME ?? 'clinic_e2e'}`;
   const c = new pg.Client({ connectionString: url.toString() });
   await c.connect();
   try {

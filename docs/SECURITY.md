@@ -18,11 +18,13 @@ Jordan's Personal Data Protection Law (Law No. 24 of 2023) has applied since 17 
 | Isolation between clinics | Row-Level Security plus composite foreign keys (see ARCHITECTURE.md), tested. |
 | Accountability | Append-only audit log of logins, every patient view, chart/notes views, file downloads and all changes. Owners can read it in Settings. |
 | Encryption in transit | HTTPS only (TLS 1.2+ at the ALB, HTTP redirects), `rds.force_ssl=1`, S3 denies non-TLS requests, API verifies the RDS certificate. |
-| Encryption at rest | RDS, S3, Secrets Manager and Performance Insights all use a customer-managed KMS key with rotation. |
+| Encryption at rest | RDS, S3, Secrets Manager and Performance Insights all use a customer-managed KMS key with rotation. Each clinic's JoFotara Secret Key is additionally encrypted in the database (AES-256-GCM) with `DATA_ENCRYPTION_KEY`, kept in Secrets Manager, and is never returned by the API. Off-site backups are encrypted with a passphrase held outside the hosting account. |
 | Data minimisation | No national ID or insurance numbers collected in v1. Logs never include request bodies or query strings; Postgres does not log statements. |
 | Authentication | scrypt hashes, lockout, rate limits, optional MFA, session revocation. |
 | Backups | RDS automated backups (14 days), final snapshot on deletion, deletion protection, versioned S3 bucket. |
 | SMS opt-out | Per patient. |
+| E-invoicing minimisation | Cash e-invoices identify the buyer anonymously; the patient's name goes to JoFotara only on receivable invoices (or above 10,000 JOD), where the tax rules require it. |
+| No accidental tax records | JoFotara has no test system. Only a server with `JOFOTARA_ALLOW_LIVE=true` (production) can send to it; tests and staging use a simulator. |
 
 ## What you still have to do before go-live
 

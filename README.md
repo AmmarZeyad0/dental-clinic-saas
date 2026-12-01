@@ -12,6 +12,7 @@ Multi-clinic SaaS for dental clinics. Each clinic signs up, gets its own isolate
 | Patients | Profiles, search by name/phone/file number, medical alerts (allergies, conditions, medications) shown everywhere, consent captured at registration, warning when a phone number is already registered (with "different person" for siblings), CSV import, archive |
 | Clinical | FDI dental chart (permanent and primary teeth), treatments per tooth, treatment plans with prices that the patient accepts or declines, clinical notes, x-ray and document uploads |
 | Billing | Invoices from completed treatments, discounts, installments, balances, CliQ/cash/card/transfer, printable bilingual invoice, voids with reasons (owner only) |
+| E-invoicing | JoFotara (Jordan's national e-invoicing): every invoice sent automatically with the government QR code on the receipt, voids sent as returns, income or sales-tax track, per-procedure tax, retry screen for rejected or unclear documents. Tested against a simulator; see RUNBOOK before going live |
 | Reminders | SMS reminder before each appointment, check-up recall after N months, opt-out per patient, editable templates. WhatsApp buttons (appointment reminder, balance reminder) open the receptionist's own WhatsApp with the message ready: no provider account, no cost |
 | Reports | Daily cash report by payment method, period summary (production per dentist, no-show rate, new patients, outstanding) |
 | Admin | Staff and roles (owner, dentist, receptionist, assistant), procedure price list, authenticator-app MFA, audit log of every patient record view and change |
@@ -64,7 +65,9 @@ npm run typecheck
 - owner work: prices, adding a dentist, voiding with a reason, confirm before cancelling
 - Arabic right-to-left, and no sideways scrolling on a reception PC, iPad (portrait and landscape) and phone
 
-Set `E2E_PG_ADMIN_URL` if your Postgres superuser is not `postgres:postgres@localhost:5432`. CI runs both suites on every pull request.
+Set `E2E_PG_ADMIN_URL` if your Postgres superuser is not `postgres:postgres@localhost:5432`. CI runs both suites on every pull request, then a *release check*: it builds the production Docker images, starts them together (`docker-compose.ci.yml`) and runs the browser suite against them, so what ships is what was tested.
+
+JoFotara has no test system, so e-invoicing is tested against a simulator (`apps/api/test/jofotara-mock.ts`) that checks the tax department's published rules independently of our builder: totals, tax, returns, duplicates, plus timeouts, outages and rejections.
 
 ## Which device
 
@@ -91,4 +94,6 @@ docs/                   architecture, security, runbook
 
 - [Architecture](docs/ARCHITECTURE.md): tenancy, auth, data model, design decisions
 - [Security and PDPL](docs/SECURITY.md): what the code does, what you still have to do
-- [Runbook](docs/RUNBOOK.md): first deploy, deploys, migrations, backups, restores, operator CLI
+- [Runbook](docs/RUNBOOK.md): first deploy, deploys, migrations, JoFotara go-live, backups and restore drills, operator CLI
+- [Hosting](docs/HOSTING.md): AWS or a server in Jordan, costs, staging, go-live checklist
+- [Legal drafts](docs/legal/README.md): data processing agreement, terms outline, patient privacy notice (for lawyer review)

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Button, Card, Empty, ErrorBox, Field, StatusBadge, useAsk } from '../components/ui';
+import { Button, Card, EinvoiceBadge, Empty, ErrorBox, Field, StatusBadge, useAsk } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { dateOnly, dateTime, money } from '../lib/format';
 import { usePerms, useSession } from '../lib/session';
@@ -25,19 +25,23 @@ export function PatientBilling({ patientId, balance, patient }: { patientId: str
 
   const [selected, setSelected] = useState<string[]>([]);
   const [discount, setDiscount] = useState('0');
-  const [extra, setExtra] = useState({ description: '', quantity: '1', unitPrice: '' });
+  const [extra, setExtra] = useState({ description: '', quantity: '1', unitPrice: '', tax: 'Z' });
+  const salesTax = me.clinic.jofotara_enabled && me.clinic.jofotara_track === 'sales';
   const [pay, setPay] = useState({ amount: '', method: 'cash', invoiceId: '', reference: '' });
 
   const invalidate = () => qc.invalidateQueries();
   const createInvoice = useMutation({
     mutationFn: () => api.post<{ id: string }>('/invoices', {
       patientId, treatmentIds: selected, discount: Number(discount || 0),
-      extraItems: extra.description && extra.unitPrice ? [{ description: extra.description, quantity: Number(extra.quantity || 1), unitPrice: Number(extra.unitPrice) }] : [],
+      extraItems: extra.description && extra.unitPrice ? [{
+        description: extra.description, quantity: Number(extra.quantity || 1), unitPrice: Number(extra.unitPrice),
+        ...(['Z', 'O'].includes(extra.tax) ? { taxCategory: extra.tax, taxRate: 0 } : { taxCategory: 'S', taxRate: Number(extra.tax) }),
+      }] : [],
     }),
     onSuccess: (res) => {
       // Ready to take payment for the invoice just issued: reception only presses "Record payment".
       const total = Math.max(selectedTotal, 0);
-      setSelected([]); setDiscount('0'); setExtra({ description: '', quantity: '1', unitPrice: '' });
+      setSelected([]); setDiscount('0'); setExtra({ description: '', quantity: '1', unitPrice: '', tax: 'Z' });
       setPay((p) => ({ ...p, invoiceId: res.id, amount: total > 0 ? String(Number(total.toFixed(3))) : p.amount }));
       void invalidate();
     },
@@ -95,6 +99,15 @@ export function PatientBilling({ patientId, balance, patient }: { patientId: str
             <Field label={t('billing.extraItem')}><input value={extra.description} onChange={(e) => setExtra({ ...extra, description: e.target.value })} /></Field>
             <Field label={t('billing.quantity')}><input type="number" min={1} value={extra.quantity} onChange={(e) => setExtra({ ...extra, quantity: e.target.value })} /></Field>
             <Field label={t('billing.unitPrice')}><input type="number" min={0} step="0.001" value={extra.unitPrice} onChange={(e) => setExtra({ ...extra, unitPrice: e.target.value })} /></Field>
+            {salesTax && (
+              <Field label={t('einv.tax')}>
+                <select value={extra.tax} onChange={(e) => setExtra({ ...extra, tax: e.target.value })}>
+                  {['Z', 'O', '16', '10', '8', '7', '5', '4', '3', '2', '1'].map((o) => (
+                    <option key={o} value={o}>{o === 'Z' ? t('einv.exempt') : o === 'O' ? t('einv.zero') : `${o}%`}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <Field label={t('billing.discount')}><input type="number" min={0} step="0.001" value={discount} onChange={(e) => setDiscount(e.target.value)} /></Field>
             <div className="field-wide row between">
               <strong>{t('billing.total')}: {money(Math.max(selectedTotal, 0), cur)}</strong>
@@ -142,13 +155,13 @@ export function PatientBilling({ patientId, balance, patient }: { patientId: str
                   <td>{dateOnly(i.issued_at, tz)}</td>
                   <td>{money(i.total, cur)}</td>
                   <td className={Number(i.balance) > 0 && i.status === 'issued' ? 'text-danger' : ''}>{money(i.balance, cur)}</td>
-                  <td><StatusBadge status={i.status} /></td>
-                  <td className="row gap end">
+                  <td><StatusBadge status={i.status} /> <EinvoiceBadge status={i.einvoice_status} /></td>
+                  <td className="cell-actions"><div className="row gap end">
                     <Link className="btn btn-ghost" to={`/print/invoice/${i.id}`} target="_blank">{t('app.print')}</Link>
                     {perms.ownerWrite && i.status === 'issued' && (
                       <Button variant="ghost" onClick={async () => { const reason = await askReason(); if (reason) voidInvoice.mutate({ id: i.id, reason }); }}>{t('billing.void')}</Button>
                     )}
-                  </td>
+                  </div></td>
                 </tr>
               ))}
             </tbody>

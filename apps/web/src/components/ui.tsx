@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Inbox, type LucideIcon } from 'lucide-react';
 import { ApiError } from '../lib/api';
 
 export function Button({ variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost' }) {
@@ -87,8 +88,25 @@ export function StatusBadge({ status }: { status: string }) {
   return <span className={`badge badge-${status}`}>{t(`status.${status}`)}</span>;
 }
 
+/** JoFotara status of an invoice: accepted, waiting, rejected, unclear. */
+export function EinvoiceBadge({ status }: { status: string | null | undefined }) {
+  const { t } = useTranslation();
+  if (!status) return null;
+  return <span className={`badge badge-einv badge-einv-${status}`}>{t(`einv.status.${status}`)}</span>;
+}
+
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="empty">{children}</p>;
+  return <div className="empty"><Inbox size={28} strokeWidth={1.5} aria-hidden /><p>{children}</p></div>;
+}
+
+/** A headline number with its icon, e.g. today's appointments. */
+export function Stat({ icon: Icon, label, value, tone = 'teal' }: { icon: LucideIcon; label: string; value: ReactNode; tone?: 'teal' | 'blue' | 'amber' | 'violet' | 'green' }) {
+  return (
+    <div className="stat stat-card">
+      <span className={`stat-icon tone-${tone}`} aria-hidden><Icon size={20} /></span>
+      <div className="stat-text"><span>{label}</span><strong>{value}</strong></div>
+    </div>
+  );
 }
 
 export function Loading() {

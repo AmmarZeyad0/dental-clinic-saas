@@ -88,6 +88,25 @@ resource "aws_secretsmanager_secret_version" "app_db" {
   secret_string = jsonencode({ username = "clinic_api", password = random_password.app_db.result })
 }
 
+# Key that encrypts secrets the app stores in the database (each clinic's JoFotara
+# Secret-Key). Never replace it: values encrypted with the old key become unreadable.
+resource "random_bytes" "data_encryption" {
+  length = 32
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_secretsmanager_secret" "app_crypto" {
+  name       = "${local.name}/app-crypto"
+  kms_key_id = aws_kms_key.data.arn
+}
+
+resource "aws_secretsmanager_secret_version" "app_crypto" {
+  secret_id     = aws_secretsmanager_secret.app_crypto.id
+  secret_string = jsonencode({ DATA_ENCRYPTION_KEY = random_bytes.data_encryption.base64 })
+}
+
 # Provider credentials (SMS). Fill the values in the console; Terraform will not overwrite them.
 resource "aws_secretsmanager_secret" "app_config" {
   name       = "${local.name}/app-config"

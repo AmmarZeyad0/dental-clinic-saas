@@ -143,7 +143,8 @@ authRouter.get('/me', requireAuth({ allowPasswordChange: true }), async (req, re
       await db.query(
         `select id, name, phone, address, timezone, currency, locale,
                 to_char(day_start, 'HH24:MI') as day_start, to_char(day_end, 'HH24:MI') as day_end,
-                working_days, plan, subscription_status, trial_ends_at, reminder_template
+                working_days, plan, subscription_status, trial_ends_at, reminder_template,
+                jofotara_enabled, jofotara_track
            from clinics`,
       )
     ).rows[0];

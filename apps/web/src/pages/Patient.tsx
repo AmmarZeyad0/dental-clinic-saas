@@ -211,14 +211,14 @@ function Treatments({ patientId }: { patientId: string }) {
                   <td>{x.dentist_name}</td>
                   <td className="nowrap">{money(Number(x.price) - Number(x.discount), cur)}</td>
                   <td><StatusBadge status={x.status} /> {x.invoice_number && <small className="muted">{t('treatments.invoiced', { n: x.invoice_number })}</small>}</td>
-                  <td className="row gap end">
+                  <td className="cell-actions"><div className="row gap end">
                     {perms.clinicalWrite && !x.invoice_id && x.status === 'planned' && (
                       <Button variant="secondary" onClick={() => update.mutate({ id: x.id, status: 'completed' })}>{t('treatments.complete')}</Button>
                     )}
                     {perms.clinicalWrite && !x.invoice_id && x.status !== 'cancelled' && (
                       <Button variant="ghost" onClick={async () => (await ask({ message: `${t('treatments.cancel')}: ${x.description}?`, danger: true })) && update.mutate({ id: x.id, status: 'cancelled' })}>{t('treatments.cancel')}</Button>
                     )}
-                  </td>
+                  </div></td>
                 </tr>
               ))}
             </tbody>
